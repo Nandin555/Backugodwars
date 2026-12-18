@@ -354,16 +354,11 @@ ctx.beginPath();ctx.ellipse(-10,hy-2,10.2,8.6,0,0,Math.PI*2);ctx.ellipse(10,hy-2
 ctx.strokeStyle='#17191d';ctx.lineWidth=3.1;ctx.beginPath();
 ctx.ellipse(-10,hy-2,10.2,8.6,0,0,Math.PI*2);
 ctx.ellipse(10,hy-2,10.2,8.6,0,0,Math.PI*2);
-ctx.moveTo(-.2,hy-2);ctx.quadraticCurveTo(0,hy-4, .2,hy-2);
-ctx.stroke();
+ctx.moveTo(-1.2,hy-2);ctx.lineTo(1.2,hy-2);ctx.stroke();
 // Short temples reaching toward the sides of the head.
 ctx.lineWidth=2.5;ctx.beginPath();
 ctx.moveTo(-20,hy-4);ctx.lineTo(-24,hy-6);
 ctx.moveTo(20,hy-4);ctx.lineTo(24,hy-6);ctx.stroke();
-// Small lens reflections.
-ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1.2;ctx.beginPath();
-ctx.moveTo(-16,hy-7);ctx.lineTo(-13,hy-9);
-ctx.moveTo(4,hy-7);ctx.lineTo(7,hy-9);ctx.stroke();
 ctx.restore();
 }
 if(bossy){
