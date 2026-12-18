@@ -354,7 +354,7 @@ ctx.strokeStyle='#d2d5d2';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-8,hy+16);c
 }
 
 
-if(timo&&special&&a.specialAnim>38&&a.specialAnim<91){
+if(timo&&a.attackType==='l'&&active&&a.specialAnim>38&&a.specialAnim<91){
   const swing=Math.max(0,Math.min(1,(a.specialAnim-38)/34));
   ctx.save();ctx.translate(30*a.dir,-62);ctx.scale(a.dir,1);ctx.rotate(-.85+swing*1.45);
   ctx.shadowColor='#d99a42';ctx.shadowBlur=11;
