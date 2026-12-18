@@ -31,18 +31,18 @@ a.dir=dir;
 a.aiTimer=Math.max(0,(a.aiTimer||0)-dt);
 a.aiDecision=Math.max(0,(a.aiDecision||0)-dt);
 const team=role==='ally',sahur=a.kind==='sahur',michelus=a.kind==='michelus';
-const style=a.kind==='lorenzo'?. aggressive: a.kind==='backu'?'balanced':a.kind==='wojciech'?'mobile':sahur?'cautious':'balanced';
+const style=a.kind==='lorenzo'?'aggressive': a.kind==='backu'?'balanced':a.kind==='wojciech'?'mobile':sahur?'cautious':'balanced';
 const preferred=sahur?112:michelus?116:style==='aggressive'?76:style==='mobile'?92:100;
 const low=a.hp/a.max<.28,enemyLow=target.hp/target.max<.25;
 const incoming=target.attack>0&&dist<(target.attackType==='l'?175:125);
 if(a.stun>0){a.aiState='recover';a.aiTimer=Math.max(a.aiTimer,7);a.aiVx*=.65;a.block=false;return;}
 if(a.aiTimer<=0){
  const r=Math.random();
- if(incoming&&r<(sahur?.48:.68)){a.aiState=low?'retreat':'defend';a.aiTimer=9+Math.random()*9;}
+ if(incoming&&r<(sahur ? .48 : .68)){a.aiState=low?'retreat':'defend';a.aiTimer=9+Math.random()*9;}
  else if(low&&r<.72){a.aiState='retreat';a.aiTimer=12+Math.random()*12;}
  else if(dist>preferred+35){a.aiState='approach';a.aiTimer=12+Math.random()*12;}
  else if(dist<preferred-35){a.aiState=r<.58?'reposition':'retreat';a.aiTimer=9+Math.random()*12;}
- else if(r<(style==='aggressive'?.66:.38)){a.aiState='attack';a.aiTimer=8+Math.random()*10;}
+ else if(r<(style==='aggressive' ? .66 : .38)){a.aiState='attack';a.aiTimer=8+Math.random()*10;}
  else if(r<.72){a.aiState='reposition';a.aiTimer=12+Math.random()*15;}
  else {a.aiState='hold';a.aiTimer=8+Math.random()*12;}
  if(Math.random()<.45)a.aiStrafe*=-1;
