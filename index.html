@@ -82,7 +82,7 @@ ctx.strokeStyle='#e1a264';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-1,8);ctx.l
 ctx.strokeStyle='#5d321c88';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(-7,-218);ctx.quadraticCurveTo(3,-194,-5,-166);ctx.moveTo(8,-147);ctx.quadraticCurveTo(1,-119,7,-91);ctx.stroke();
 }
 function drawChar(a){
-ctx.save();ctx.translate(a.x,a.y);if(a.hp<=0)ctx.rotate(-Math.PI/2);else if(a.kind==='lorenzo'&&a.attackType==='l'&&a.attack>0){const q=Math.min(1,(a.attackMax-a.attack)/22);ctx.rotate(q*Math.PI*2);}ctx.scale(a.dir,1);
+ctx.save();ctx.translate(a.x,a.y);if(a.hp<=0)ctx.rotate(-Math.PI/2);else if(a.kind==='lorenzo'&&a.attackType==='l'&&a.attack>0){const q=Math.min(1,(a.attackMax-a.attack)/90);ctx.rotate(q*Math.PI*2);}ctx.scale(a.dir,1);
 const bossy=a.kind==='michelus'||a.kind==='sahur',sahur=a.kind==='sahur',backu=a.kind==='backu',lorenzo=a.kind==='lorenzo',dead=a.hp<=0;
 const skin=bossy?'#d6b39b':backu?'#c99578':'#dfb69a', coat=bossy?'#765849':backu?'#101a29':'#202a39';
 const bob=Math.sin(a.walk)*2, recoil=a.stun>0?Math.sin(a.stun*.8)*4:0, active=a.attack>0;
