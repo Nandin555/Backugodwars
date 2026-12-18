@@ -126,17 +126,17 @@ const hy=-119+bob-recoil;
 ctx.beginPath();if(backu)ctx.ellipse(0,hy,19,22,.02,0,Math.PI*2);else if(lorenzo)ctx.ellipse(0,hy,19,23,-.04,0,Math.PI*2);else ctx.ellipse(0,hy,21,23,0,0,Math.PI*2);ctx.fill();
 /* ears */
 ctx.beginPath();ctx.ellipse(-19,hy+1,4,7,0,0,Math.PI*2);ctx.ellipse(19,hy+1,4,7,0,0,Math.PI*2);ctx.fill();
-/* hair silhouettes */
+/* hair silhouettes: keep every hairstyle above the forehead so the face stays fully visible */
 if(backu){
-ctx.fillStyle='#10151d';ctx.beginPath();ctx.moveTo(-19,hy-5);ctx.quadraticCurveTo(-21,hy-25,-7,hy-25);ctx.quadraticCurveTo(5,hy-30,17,hy-18);ctx.quadraticCurveTo(22,hy-9,18,hy+1);ctx.lineTo(12,hy-5);ctx.lineTo(5,hy-1);ctx.lineTo(0,hy-7);ctx.lineTo(-7,hy-1);ctx.lineTo(-13,hy-6);ctx.lineTo(-18,hy+2);ctx.closePath();ctx.fill();
-}else if(woj){ctx.fillStyle='#72523a';ctx.beginPath();ctx.moveTo(-20,hy+5);ctx.quadraticCurveTo(-24,hy-22,-12,hy-27);ctx.quadraticCurveTo(-7,hy-36,4,hy-31);ctx.quadraticCurveTo(18,hy-34,21,hy-15);ctx.lineTo(18,hy+2);ctx.closePath();ctx.fill();ctx.fillStyle='#a9825d';for(let i=0;i<19;i++){const x=-17+(i%7)*5.2,y=hy-13-Math.floor(i/7)*5.5+(i%3);ctx.beginPath();ctx.ellipse(x,y,3.8,4.5,.2,0,Math.PI*2);ctx.fill()}ctx.fillStyle='#8d684b';ctx.beginPath();ctx.moveTo(-18,hy-12);ctx.quadraticCurveTo(-4,hy-22,17,hy-13);ctx.lineTo(14,hy-5);ctx.quadraticCurveTo(0,hy-12,-16,hy-4);ctx.closePath();ctx.fill();
+ctx.fillStyle='#10151d';ctx.beginPath();ctx.moveTo(-19,hy-8);ctx.quadraticCurveTo(-23,hy-26,-8,hy-27);ctx.quadraticCurveTo(7,hy-32,18,hy-19);ctx.quadraticCurveTo(22,hy-13,18,hy-9);ctx.lineTo(10,hy-13);ctx.lineTo(4,hy-10);ctx.lineTo(-3,hy-15);ctx.lineTo(-10,hy-10);ctx.lineTo(-17,hy-13);ctx.closePath();ctx.fill();
+}else if(woj){
+ctx.fillStyle='#72523a';ctx.beginPath();ctx.moveTo(-20,hy-8);ctx.quadraticCurveTo(-24,hy-25,-12,hy-29);ctx.quadraticCurveTo(-6,hy-38,5,hy-32);ctx.quadraticCurveTo(18,hy-35,21,hy-19);ctx.lineTo(17,hy-10);ctx.quadraticCurveTo(7,hy-17,-2,hy-14);ctx.quadraticCurveTo(-11,hy-10,-20,hy-8);ctx.closePath();ctx.fill();
+ctx.fillStyle='#a9825d';for(let i=0;i<13;i++){const x=-16+(i%7)*5.1,y=hy-18-Math.floor(i/7)*5.5+(i%3);ctx.beginPath();ctx.ellipse(x,y,3.6,3.8,.2,0,Math.PI*2);ctx.fill()}
 }else if(lorenzo){
-ctx.fillStyle='#261d1c';ctx.beginPath();ctx.moveTo(-19,hy+4);ctx.lineTo(-19,hy-7);ctx.quadraticCurveTo(-23,hy-19,-13,hy-23);ctx.quadraticCurveTo(-12,hy-37,-1,hy-34);ctx.quadraticCurveTo(8,hy-40,13,hy-29);ctx.quadraticCurveTo(25,hy-25,20,hy-9);ctx.lineTo(18,hy+4);ctx.closePath();ctx.fill();
-ctx.fillStyle='#302321';for(let i=0;i<34;i++){const x=-17+(i%9)*4.2+(Math.floor(i/9)%2)*1.5;const y=hy-14-Math.floor(i/9)*5.2-(Math.sin(i*3)*2);ctx.beginPath();ctx.arc(x,y,4.2+(i%3)*.7,0,Math.PI*2);ctx.fill()}
-ctx.fillStyle='#3b2a25';ctx.beginPath();ctx.arc(-15,hy-7,4,0,Math.PI*2);ctx.arc(15,hy-7,4,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#261d1c';ctx.beginPath();ctx.moveTo(-19,hy-8);ctx.lineTo(-19,hy-13);ctx.quadraticCurveTo(-23,hy-26,-13,hy-29);ctx.quadraticCurveTo(-12,hy-39,-1,hy-36);ctx.quadraticCurveTo(8,hy-42,13,hy-31);ctx.quadraticCurveTo(25,hy-27,20,hy-13);ctx.lineTo(18,hy-8);ctx.quadraticCurveTo(8,hy-15,0,hy-11);ctx.quadraticCurveTo(-9,hy-8,-19,hy-8);ctx.closePath();ctx.fill();
+ctx.fillStyle='#302321';for(let i=0;i<30;i++){const x=-17+(i%9)*4.2+(Math.floor(i/9)%2)*1.5;const y=hy-19-Math.floor(i/9)*5.2-(Math.sin(i*3)*2);ctx.beginPath();ctx.arc(x,y,3.7+(i%3)*.6,0,Math.PI*2);ctx.fill()}
 }else{
-ctx.fillStyle='#aeb1ad';ctx.beginPath();ctx.moveTo(-21,hy-3);ctx.quadraticCurveTo(-25,hy-29,-7,hy-29);ctx.quadraticCurveTo(8,hy-33,21,hy-18);ctx.lineTo(19,hy-8);ctx.quadraticCurveTo(7,hy-17,-1,hy-17);ctx.lineTo(-13,hy-9);ctx.closePath();ctx.fill();
-ctx.fillStyle='#858d8d';ctx.beginPath();ctx.moveTo(-20,hy-7);ctx.quadraticCurveTo(-25,hy+2,-19,hy+7);ctx.lineTo(-15,hy-1);ctx.fill();
+ctx.fillStyle='#aeb1ad';ctx.beginPath();ctx.moveTo(-21,hy-9);ctx.quadraticCurveTo(-25,hy-30,-7,hy-30);ctx.quadraticCurveTo(8,hy-34,21,hy-19);ctx.lineTo(18,hy-10);ctx.quadraticCurveTo(7,hy-19,-1,hy-18);ctx.lineTo(-13,hy-11);ctx.closePath();ctx.fill();
 }
 /* eyes, brows, nose and mouth */
 ctx.strokeStyle=bossy?'#68605b':'#49332f';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(-13,hy-7);ctx.lineTo(-4,hy-9);ctx.moveTo(4,hy-9);ctx.lineTo(13,hy-7);ctx.stroke();
