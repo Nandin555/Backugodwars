@@ -32,12 +32,39 @@ function drawBackground(){let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop
 for(let i=0;i<7;i++){let x=W*(i+.5)/7;ctx.fillStyle=i%2?'#52637a':'#344760';ctx.fillRect(x-22,H*.18,44,H*.42);ctx.fillStyle='#ffd47755';ctx.fillRect(x-3,H*.2,6,H*.35)}
 ctx.fillStyle='#0c1422';ctx.beginPath();ctx.moveTo(0,ground-25);ctx.lineTo(W*.5,ground-105);ctx.lineTo(W,ground-25);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
 ctx.strokeStyle='#ffd47788';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,ground);ctx.lineTo(W,ground);ctx.stroke();ctx.strokeStyle='#ffffff14';for(let i=0;i<12;i++){ctx.beginPath();ctx.moveTo(W/2,ground);ctx.lineTo(i*W/11,H);ctx.stroke()}}
+function drawSahur(a,dead,bob,recoil){
+ctx.globalAlpha=dead?.82:1;
+ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(0,2,44,8,0,0,Math.PI*2);ctx.fill();
+/* Tall wooden torso */
+const wood=ctx.createLinearGradient(-22,0,22,0);wood.addColorStop(0,'#74401f');wood.addColorStop(.48,'#bd8045');wood.addColorStop(1,'#68371d');
+ctx.fillStyle=wood;ctx.beginPath();ctx.moveTo(-19,-252+bob);ctx.quadraticCurveTo(-24,-244,-23,-77);ctx.quadraticCurveTo(0,-69,23,-77);ctx.lineTo(19,-252+bob);ctx.closePath();ctx.fill();
+ctx.strokeStyle='#e0a363';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-11,-235);ctx.quadraticCurveTo(-15,-160,-11,-91);ctx.moveTo(8,-231);ctx.quadraticCurveTo(14,-150,10,-88);ctx.stroke();
+/* Thin wooden legs */
+ctx.strokeStyle='#925326';ctx.lineWidth=12;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-10,-78);ctx.lineTo(-13,-31);ctx.lineTo(-18,-5);ctx.moveTo(10,-78);ctx.lineTo(13,-31);ctx.lineTo(18,-5);ctx.stroke();
+ctx.fillStyle='#b8793e';ctx.beginPath();ctx.ellipse(-22,-4,14,5,0,0,Math.PI*2);ctx.ellipse(22,-4,14,5,0,0,Math.PI*2);ctx.fill();
+/* Thin arms */
+ctx.strokeStyle='#a96934';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(-18,-230);ctx.lineTo(-34,-178);ctx.lineTo(-27,-133);ctx.moveTo(18,-230);ctx.lineTo(37,-180);ctx.lineTo(30,-132);ctx.stroke();
+ctx.fillStyle='#c58a50';ctx.beginPath();ctx.arc(-27,-130,6,0,Math.PI*2);ctx.arc(30,-130,6,0,Math.PI*2);ctx.fill();
+/* Bald human head and face */
+const hy=-274+bob-recoil;ctx.fillStyle='#bd8045';ctx.beginPath();ctx.ellipse(0,hy,35,40,0,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#d99b5d';ctx.beginPath();ctx.ellipse(-10,hy-14,12,17,-.3,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#49301f';ctx.beginPath();ctx.ellipse(-12,hy-4,4,2.6,0,0,Math.PI*2);ctx.ellipse(12,hy-4,4,2.6,0,0,Math.PI*2);ctx.fill();
+ctx.strokeStyle='#60351f';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-18,hy-13);ctx.lineTo(-7,hy-15);ctx.moveTo(7,hy-15);ctx.lineTo(18,hy-13);ctx.stroke();
+ctx.strokeStyle='#8d4c2a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,hy-1);ctx.lineTo(-2,hy+9);ctx.lineTo(3,hy+10);ctx.moveTo(-8,hy+21);ctx.quadraticCurveTo(0,hy+24,8,hy+20);ctx.stroke();
+/* Oversized wooden club */
+ctx.save();ctx.translate(28,-132);const swing=a.attack>0?Math.sin(Math.min(1,(a.attackMax-a.attack)/22)*Math.PI):0;ctx.rotate(-.55-swing*.95);
+const cg=ctx.createLinearGradient(-8,0,8,0);cg.addColorStop(0,'#613317');cg.addColorStop(.5,'#c17b3d');cg.addColorStop(1,'#75401f');
+ctx.fillStyle=cg;ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(-6,100);ctx.quadraticCurveTo(-17,121,-12,143);ctx.quadraticCurveTo(0,158,13,143);ctx.quadraticCurveTo(18,122,6,100);ctx.lineTo(5,0);ctx.closePath();ctx.fill();
+ctx.strokeStyle='#e1a264';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-1,8);ctx.lineTo(0,130);ctx.stroke();ctx.restore();
+ctx.strokeStyle='#5d321c88';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(-7,-218);ctx.quadraticCurveTo(3,-194,-5,-166);ctx.moveTo(8,-147);ctx.quadraticCurveTo(1,-119,7,-91);ctx.stroke();
+}
 function drawChar(a){
 ctx.save();ctx.translate(a.x,a.y);if(a.hp<=0)ctx.rotate(-Math.PI/2);ctx.scale(a.dir,1);
 const bossy=a.kind==='michelus'||a.kind==='sahur',sahur=a.kind==='sahur',backu=a.kind==='backu',lorenzo=a.kind==='lorenzo',dead=a.hp<=0;
 const skin=bossy?'#d6b39b':backu?'#c99578':'#dfb69a', coat=bossy?'#765849':backu?'#101a29':'#202a39';
 const bob=Math.sin(a.walk)*2, recoil=a.stun>0?Math.sin(a.stun*.8)*4:0, active=a.attack>0;
 const t=a.attackMax?a.attackMax-a.attack:0, punch=active?Math.sin(Math.min(1,t/(a.attackType==='l'?25:18))*Math.PI):0;
+if(sahur){drawSahur(a,dead,bob,recoil);ctx.restore();return}
 ctx.globalAlpha=dead?.82:1;
 ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(0,2,bossy?50:38,8,0,0,Math.PI*2);ctx.fill();
 /* legs and shoes */
