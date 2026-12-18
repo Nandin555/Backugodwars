@@ -138,11 +138,12 @@ ctx.fillStyle='#858d8d';ctx.beginPath();ctx.moveTo(-20,hy-7);ctx.quadraticCurveT
 }
 /* eyes, brows, nose and mouth */
 ctx.strokeStyle=bossy?'#68605b':'#49332f';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(-13,hy-7);ctx.lineTo(-4,hy-9);ctx.moveTo(4,hy-9);ctx.lineTo(13,hy-7);ctx.stroke();
-ctx.fillStyle='#34272a';
+ctx.fillStyle=woj?'#3f7895':'#34272a';
 if(backu){ctx.fillRect(-11,hy-2,7,2.2);ctx.fillRect(4,hy-2,7,2.2)}
 else{ctx.beginPath();ctx.ellipse(-7,hy-1,3.1,2.1,0,0,Math.PI*2);ctx.ellipse(7,hy-1,3.1,2.1,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#f1d9c6';ctx.fillRect(-8,hy-2,1.5,1.5);ctx.fillRect(6,hy-2,1.5,1.5)}
 ctx.strokeStyle='#986b5a';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,hy+1);ctx.lineTo(-1,hy+7);ctx.lineTo(2,hy+8);ctx.stroke();
 ctx.strokeStyle='#854d4a';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(-5,hy+13);ctx.quadraticCurveTo(0,hy+16,6,hy+12);ctx.stroke();
+if(woj){ctx.fillStyle='#b87961';for(let i=0;i<11;i++){const px=-12+(i%6)*4.5,py=hy+8+Math.floor(i/6)*4;ctx.beginPath();ctx.arc(px,py,1.1,0,Math.PI*2);ctx.fill()}}
 if(backu){ctx.fillStyle='#e98783aa';ctx.beginPath();ctx.ellipse(-12,hy+9,7,4.5,0,0,Math.PI*2);ctx.ellipse(12,hy+9,7,4.5,0,0,Math.PI*2);ctx.fill();if(a.attackType==='l'&&a.attack>0){const puff=Math.min(1,(a.attackMax-a.attack)/48)*15;ctx.fillStyle=skin;ctx.beginPath();ctx.ellipse(-13,hy+9,7+puff,5+puff*.75,0,0,Math.PI*2);ctx.ellipse(13,hy+9,7+puff,5+puff*.75,0,0,Math.PI*2);ctx.fill();}}
 /* Michelus signature glasses and grey beard */
 if(bossy){
