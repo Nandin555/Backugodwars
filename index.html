@@ -343,8 +343,31 @@ ctx.strokeStyle='#854d4a';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(-5,hy+13)
 if(woj){ctx.fillStyle='#b87961';for(let i=0;i<11;i++){const px=-12+(i%6)*4.5,py=hy+8+Math.floor(i/6)*4;ctx.beginPath();ctx.arc(px,py,1.1,0,Math.PI*2);ctx.fill()}}
 if(backu){ctx.fillStyle='#e98783aa';ctx.beginPath();ctx.ellipse(-12,hy+9,7,4.5,0,0,Math.PI*2);ctx.ellipse(12,hy+9,7,4.5,0,0,Math.PI*2);ctx.fill();if(a.attackType==='l'&&a.attack>0){const puff=Math.min(1,(a.attackMax-a.attack)/48)*15;ctx.fillStyle=skin;ctx.beginPath();ctx.ellipse(-13,hy+9,7+puff,5+puff*.75,0,0,Math.PI*2);ctx.ellipse(13,hy+9,7+puff,5+puff*.75,0,0,Math.PI*2);ctx.fill();}}
 /* Character glasses */
-if(bossy||hussein&&!mbappe){
-ctx.strokeStyle=hussein?'#24252a':'#d9e2e5';ctx.lineWidth=2.4;ctx.beginPath();ctx.ellipse(-9,hy-2,8.5,7.5,0,0,Math.PI*2);ctx.ellipse(9,hy-2,8.5,7.5,0,0,Math.PI*2);ctx.moveTo(-.5,hy-2);ctx.lineTo(.5,hy-2);ctx.stroke();
+if(hussein&&!mbappe){
+// Hussein: clearly visible, round black full-rim glasses.
+ctx.save();
+ctx.lineCap='round';ctx.lineJoin='round';
+// Lightly tinted lenses, keeping the eyes visible.
+ctx.fillStyle='rgba(185,218,230,.16)';
+ctx.beginPath();ctx.ellipse(-10,hy-2,10.2,8.6,0,0,Math.PI*2);ctx.ellipse(10,hy-2,10.2,8.6,0,0,Math.PI*2);ctx.fill();
+// Thick dark frames and bridge.
+ctx.strokeStyle='#17191d';ctx.lineWidth=3.1;ctx.beginPath();
+ctx.ellipse(-10,hy-2,10.2,8.6,0,0,Math.PI*2);
+ctx.ellipse(10,hy-2,10.2,8.6,0,0,Math.PI*2);
+ctx.moveTo(-.2,hy-2);ctx.quadraticCurveTo(0,hy-4, .2,hy-2);
+ctx.stroke();
+// Short temples reaching toward the sides of the head.
+ctx.lineWidth=2.5;ctx.beginPath();
+ctx.moveTo(-20,hy-4);ctx.lineTo(-24,hy-6);
+ctx.moveTo(20,hy-4);ctx.lineTo(24,hy-6);ctx.stroke();
+// Small lens reflections.
+ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1.2;ctx.beginPath();
+ctx.moveTo(-16,hy-7);ctx.lineTo(-13,hy-9);
+ctx.moveTo(4,hy-7);ctx.lineTo(7,hy-9);ctx.stroke();
+ctx.restore();
+}
+if(bossy){
+ctx.strokeStyle='#d9e2e5';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(-8,hy-2,7.5,6.5,0,0,Math.PI*2);ctx.ellipse(8,hy-2,7.5,6.5,0,0,Math.PI*2);ctx.moveTo(-.5,hy-2);ctx.lineTo(.5,hy-2);ctx.stroke();
 }
 if(bossy){
 ctx.strokeStyle='#d9e2e5';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(-8,hy-2,7.5,6.5,0,0,Math.PI*2);ctx.ellipse(8,hy-2,7.5,6.5,0,0,Math.PI*2);ctx.moveTo(-.5,hy-2);ctx.lineTo(.5,hy-2);ctx.stroke();
