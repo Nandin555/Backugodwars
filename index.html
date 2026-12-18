@@ -16,7 +16,7 @@ document.querySelectorAll('[data-pick]').forEach(el=>el.onclick=()=>{chosen=el.d
 $('how').onclick=()=>$('help').style.display='grid';$('menuRestart').onclick=start;$('back').onclick=()=>$('help').style.display='none';$('exit').onclick=menu;$('restartBtn').onclick=()=>start();$('chooseBtn').onclick=menu;
 function fighter(kind,x,team,ai=false){const hp=kind==='sahur'?23:kind==='michelus'?320:150;return {kind,x,y:ground,vy:0,hp,max:hp,team,ai,dir:1,attack:0,attackMax:0,attackType:'',cool:0,stun:0,block:false,flash:0,walk:0,energy:0,didHit:false,specialCooldown:0,specialAnim:0,specialHit:false,aiVx:0}}
 function drawMenuPreviews(){const oldCtx=ctx,oldGround=ground;ground=123;for(const [id,kind] of [['previewBacku','backu'],['previewLorenzo','lorenzo'],['previewWojciech','wojciech']]){const c=$(id);if(!c)continue;const pc=c.getContext('2d');pc.clearRect(0,0,c.width,c.height);ctx=pc;pc.save();pc.translate(0,40);pc.scale(.68,.68);drawChar(fighter(kind,75,'team'));pc.restore();}ctx=oldCtx;ground=oldGround;}
-function start(){cancelAnimationFrame(raf);state='fight';level=1;$('resultbox').style.display='none';$('menu').style.display='none';$('help').style.display='none';$('game').style.display='block';time=90;particles=[];projectiles=[];hero=fighter(chosen,W*.25,'team');ally=fighter(chosen==='backu'?'lorenzo':chosen==='lorenzo'?'backu':'lorenzo',W*.38,'team',true);boss=fighter('sahur',W*.73,'boss',true);$('heroLabel').textContent=chosen.toUpperCase();$('allyLabel').textContent=ally.kind.toUpperCase()+' · CPU';setLevelHud();$('message').textContent='LEVEL 1 · SCHULLEITUNG SAHUR';setTimeout(()=>{if(state==='fight')$('message').textContent=''},1500);last=performance.now();raf=requestAnimationFrame(loop)}
+function start(){cancelAnimationFrame(raf);state='fight';level=1;$('resultbox').style.display='none';$('menu').style.display='none';$('help').style.display='none';$('game').style.display='block';time=90;particles=[];projectiles=[];hero=fighter(chosen,W*.25,'team');ally=fighter(['backu','lorenzo','wojciech'].filter(kind=>kind!==chosen)[Math.floor(Math.random()*2)],W*.38,'team',true);boss=fighter('sahur',W*.73,'boss',true);$('heroLabel').textContent=chosen.toUpperCase();$('allyLabel').textContent=ally.kind.toUpperCase()+' · CPU';setLevelHud();$('message').textContent='LEVEL 1 · SCHULLEITUNG SAHUR';setTimeout(()=>{if(state==='fight')$('message').textContent=''},1500);last=performance.now();raf=requestAnimationFrame(loop)}
 $('start').onclick=start;drawMenuPreviews();
 function setLevelHud(){ $('round').textContent='LEVEL '+level+' · '+(level===1?'SCHULLEITUNG SAHUR':'MICHELUS');document.querySelector('.boss .label').textContent=boss.kind==='sahur'?'SCHULLEITUNG SAHUR':'MICHELUS · END BOSS';}
 function finish(win){state='over';$('message').textContent='';$('resultbox').style.display='grid';$('resultEyebrow').textContent=win?(level===1?'LEVEL 1 ABGESCHLOSSEN':'ALLE LEVEL GESCHAFFT'):'RUNDE BEENDET';$('resultTitle').textContent=win?(level===1?'LEVEL GESCHAFFT!':'SIEG!'):'GAME OVER';$('resultText').textContent=win?(level===1?'Schulleitung Sahur ist besiegt. Der nächste Gegner wartet!':'Du hast alle bisherigen Gegner besiegt!'):'Dein Team wurde besiegt. Du kannst es nochmals versuchen oder einen anderen Helden wählen.';$('restartBtn').textContent='NEU STARTEN';}
@@ -28,15 +28,15 @@ function update(a,dt){a.cool=Math.max(0,a.cool-dt);a.specialCooldown=Math.max(0,
 if(a===hero){a.dir=boss.x>a.x?1:-1;a.block=!!keys.s;if(a.stun<=0){if(keys.a)a.x-=3.4*dt;if(keys.d)a.x+=3.4*dt;if(keys.w&&a.y>=ground-1){a.vy=-11;if(keys.k)attack(a,'q')}if(keys.j)attack(a,'j');if(keys.k&&!keys.w)attack(a,'k');if(keys.l)attack(a,'l')}}
 else if(a.team==='team'){
 const dx=boss.x-a.x,dist=Math.abs(dx);a.dir=dx>=0?1:-1;
-const preferred=a.kind==='lorenzo'?112:128;
+const preferred=a.kind==='lorenzo'?88:98;
 let desired=0;
-if(dist>preferred+22)desired=a.dir*(dist>260?2.25:1.55);
-else if(dist<preferred-28)desired=-a.dir*1.15;
+if(dist>preferred+22)desired=a.dir*(dist>260?3.05:2.25);
+else if(dist<preferred-28)desired=-a.dir*1.35;
 if(Math.abs(a.x-hero.x)<62&&Math.abs(dx)>95)desired+=(a.x<hero.x?-1:1)*1.05;
 a.aiVx??=0;a.aiVx+=(desired-a.aiVx)*Math.min(1,.13*dt);a.x+=a.aiVx*dt;
-const pressure=boss.attack>0&&dist<170;
-a.block=pressure&&a.cool>10&&Math.sin(performance.now()/310+a.x*.013)>.35;
-if(a.stun<=0&&dist<preferred+42&&a.cool<=0){const roll=(a.kind==='lorenzo'?.57:.42);attack(a,Math.random()<roll?'j':Math.random()<.78?'k':'l')}
+const pressure=boss.attack>0&&dist<135;
+a.block=pressure&&a.cool>18&&Math.sin(performance.now()/310+a.x*.013)>.78;
+if(a.stun<=0&&dist<preferred+78&&a.cool<=0){const roll=Math.random();attack(a,roll<.38?'j':roll<.78?'k':'l')}
 }
 else{
 const targets=[hero,ally].filter(t=>t.hp>0);
