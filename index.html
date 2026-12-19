@@ -88,11 +88,74 @@ function menu(){state='menu';startMusic('menu');cancelAnimationFrame(raf);$('gam
 function showDamage(x,y,amount){damageNumbers.push({x,y,amount,life:52,maxLife:52});}
 function attack(a,type){if(a.hp<=0||a.cool>0||a.stun>0||a.attack>0)return;if(type==='l'&&a.specialCooldown>0)return;sfx(type==='l'?'special':type==='k'||type==='q'?'kick':'box',a.kind);const fast=a.mbappeTimer>0?1/7:1;a.attackMax=a.attack=(type==='j'?23:type==='k'?34:type==='q'?42:150)*fast;a.attackType=type;if(type==='l'){a.specialCooldown=a.kind==='goonmil'?720:a.kind==='basile'?1200:600;a.specialCooldownMax=a.specialCooldown;a.specialHit=false;a.specialAnim=0;}a.cool=a.kind==='michelus'?(type==='j'?39:type==='k'?58:110):a.kind==='sahur'?(type==='j'?170:type==='k'?230:400):(type==='j'?26:type==='k'?40:105)*(a.mbappeTimer>0?0.68:1);a.didHit=false}
 function hit(a,target){if(a.hp<=0||target.hp<=0||a.attack<=0||a.attackType==='l')return;const elapsed=a.attackMax-a.attack;const speedScale=a.mbappeTimer>0?7:1;const active=a.attackType==='j'?elapsed>7/speedScale&&elapsed<14/speedScale:a.attackType==='k'?elapsed>9/speedScale&&elapsed<22/speedScale:a.attackType==='q'?elapsed>13/speedScale&&elapsed<30/speedScale:elapsed>13/speedScale&&elapsed<25/speedScale;if(!active||a.didHit)return;let reach=a.kind==='sahur'?(a.attackType==='l'?45:38):a.kind==='hagrid'?132:a.kind==='michelus'?(a.attackType==='l'?165:115):(a.attackType==='l'?145:a.attackType==='k'?102:78);if(Math.abs(target.x-a.x)>reach||Math.abs(target.y-a.y)>65)return;let dmg=a.kind==='timo'?(a.attackType==='k'?15:a.attackType==='q'?18:9):a.kind==='sahur'?(a.attackType==='l'?5:a.attackType==='k'?4:3):a.kind==='hagrid'?(a.attackType==='k'?27:18):a.kind==='michelus'?(a.attackType==='l'?22:a.attackType==='k'?16:10):(a.attackType==='l'?27:a.attackType==='k'?17:9);if(a.attackType==='q')dmg*=2;if(a.kind==='timo'&&a.baguetteSwing){reach*=2;dmg*=10;}if(a.kind==='basileClone')dmg=Math.max(1,Math.round(dmg*.5));target.hp=Math.max(0,target.hp-dmg);showDamage(target.x,target.y-78,dmg);target.stun=7;target.kbx=(target.kbx||0)+a.dir*(a.attackType==='q'?4.2:a.attackType==='k'?2.8:1.8);target.kby=0;target.flash=9;sfx('hit');a.energy=Math.min(100,a.energy+dmg*1.5);a.didHit=true;for(let i=0;i<12;i++)particles.push({x:target.x,y:target.y-65,vx:(Math.random()-.5)*7,vy:(Math.random()-.7)*7,life:25,color:a.kind==='michelus'?'#ff626b':'#ffe08a'})}
-function runAI(a,target,dt,role){if(!target||target.hp<=0)return;const dx=target.x-a.x,dist=Math.abs(dx),dir=dx>=0?1:-1,team=role==='ally';a.dir=dir;a.aiTimer=Math.max(0,(a.aiTimer||0)-dt);a.aiDecision=Math.max(0,(a.aiDecision||0)-dt);const sahur=a.kind==='sahur',hagrid=a.kind==='hagrid',style=a.kind==='lorenzo'?'aggressive':a.kind==='wojciech'?'mobile':sahur?'cautious':'balanced',preferred=hagrid?145:sahur?112:a.kind==='michelus'?116:style==='aggressive'?78:style==='mobile'?94:100;if(a.benommenTimer>0){a.aiState='drunk';a.aiVx=Math.sin(performance.now()*.012+a.x)*1.25;a.x+=a.aiVx*dt;return;}if(a.stun>0){a.aiState='recover';a.aiVx*=.5;return;}if(hagrid&&a.specialCooldown<=0&&dist>105&&dist<440&&a.aiDecision<=0){
- if(dist>190&&Math.random()<.55){a.hagridPhase='spellCharge';a.hagridTimer=54;a.hagridSpellTargets=[];sfx('special','hagrid');}
- else{a.hagridPhase='charge';sfx('charge');a.hagridTimer=48;a.hagridDir=dir;a.rollHitTargets=[];}
- a.specialCooldown=430;a.aiVx=0;a.aiDecision=70;return;
-}if(a.hagridPhase)return;const incoming=target.attack>0&&dist<(target.attackType==='l'?190:145);if(incoming&&a.aiState!=='dodge'&&a.aiTimer<=0){a.aiState='dodge';a.aiTimer=15;if(a.y>=ground-1&&dist<105&&Math.random()<.55)a.vy=-7.8;}if(a.aiState==='dodge'&&a.aiTimer>0)a.aiVx=-dir*(team?3.5:3.1);else{const ideal=preferred+(team?10:0);if(dist>ideal+24){a.aiState='approach';a.aiVx=dir*(team?2.8:2.35);}else if(dist<ideal-30){a.aiState='circle';a.aiVx=-dir*(a.hp/a.max<.28?2.1:.9);}else{a.aiState='engage';a.aiVx=0;}}if(!team&&milkPuddles.some(p=>Math.abs(a.x-p.x)<p.radius&&Math.abs(a.y-ground)<55))a.aiVx*=.42;a.x+=a.aiVx*dt;if(a.aiDecision<=0&&a.cool<=0&&a.attack<=0&&a.aiState!=='dodge'&&dist<preferred+(team?52:38)){if(a.specialCooldown<=0&&dist<preferred+12)attack(a,'l');else if(dist<78)attack(a,style==='mobile'?'k':'j');else attack(a,'k');a.aiDecision=a.kind==='sahur'?38:style==='aggressive'?24:30;}if(a.aiState==='dodge'&&a.aiTimer<=0)a.aiState='approach';}function update(a,dt){a.cool=Math.max(0,a.cool-dt);a.specialCooldown=Math.max(0,a.specialCooldown-dt);a.mbappeTimer=Math.max(0,a.mbappeTimer-dt);a.benommenTimer=Math.max(0,a.benommenTimer-dt);if(a.attackType==='l'&&a.attack>0)a.specialAnim+=dt;a.stun=Math.max(0,a.stun-dt);a.flash=Math.max(0,a.flash-dt);a.attack=Math.max(0,a.attack-dt);if(a.attack<=0)a.baguetteSwing=false;a.walk+=dt*.13;if(a.hp<=0)return;
+function runAI(a,target,dt,role){
+ if(!target||target.hp<=0)return;
+ const dx=target.x-a.x,dist=Math.abs(dx),dir=dx>=0?1:-1,team=role==='ally';
+ a.dir=dir;
+ a.aiTimer=Math.max(0,(a.aiTimer||0)-dt);
+ a.aiDecision=Math.max(0,(a.aiDecision||0)-dt);
+ const sahur=a.kind==='sahur',hagrid=a.kind==='hagrid';
+ const profile=a.kind==='lorenzo'?'aggressive':a.kind==='wojciech'?'mobile':sahur?'defensive':a.kind==='michelus'?'tactical':a.kind==='hussein'?'unpredictable':'balanced';
+ const cfg={aggressive:{range:82,approach:2.55,retreat:.35,react:13,attack:25},mobile:{range:105,approach:2.25,retreat:1.35,react:17,attack:31},defensive:{range:120,approach:1.8,retreat:1.8,react:22,attack:38},tactical:{range:108,approach:2.05,retreat:1.05,react:18,attack:33},unpredictable:{range:96,approach:2.2,retreat:.85,react:15,attack:28},balanced:{range:100,approach:2.15,retreat:.9,react:18,attack:31}}[profile];
+ const preferred=hagrid?145:cfg.range+(a.kind==='michelus'?8:0);
+ if(!a.aiMemory)a.aiMemory={jumps:0,boxes:0,specials:0,approaches:0,retreats:0,lastAttack:0,style:profile};
+ const mem=a.aiMemory;
+ // Observe only actions that are already visible in the current game state.
+ if(target.attack>0){
+  if(target.attackType==='q')mem.jumps=Math.min(8,mem.jumps*.985+.7);
+  else if(target.attackType==='j')mem.boxes=Math.min(8,mem.boxes*.985+.7);
+  else if(target.attackType==='l')mem.specials=Math.min(8,mem.specials*.985+.7);
+ }
+ if(Math.abs(target.aiVx||0)>1.1){if(Math.sign(target.aiVx)===Math.sign(a.x-target.x))mem.retreats=Math.min(8,mem.retreats*.99+.08);else mem.approaches=Math.min(8,mem.approaches*.99+.08);}
+ if(a.benommenTimer>0){a.aiState='drunk';a.aiVx=Math.sin(performance.now()*.012+a.x)*1.25;a.x+=a.aiVx*dt;return;}
+ if(a.stun>0){a.aiState='recover';a.aiVx*=.5;return;}
+ if(hagrid&&a.specialCooldown<=0&&dist>105&&dist<440&&a.aiDecision<=0){
+  if(dist>190&&Math.random()<.55){a.hagridPhase='spellCharge';a.hagridTimer=54;a.hagridSpellTargets=[];sfx('special','hagrid');}
+  else{a.hagridPhase='charge';sfx('charge');a.hagridTimer=48;a.hagridDir=dir;a.rollHitTargets=[];}
+  a.specialCooldown=430;a.aiVx=0;a.aiDecision=70;return;
+ }
+ if(a.hagridPhase)return;
+ // The CPU waits for its own reaction window instead of reacting instantly.
+ if(a.aiReact===undefined)a.aiReact=cfg.react+Math.random()*12;
+ a.aiReact=Math.max(0,a.aiReact-dt);
+ const incoming=target.attack>0&&dist<(target.attackType==='l'?190:145);
+ if(incoming&&a.aiState!=='dodge'&&a.aiTimer<=0&&a.aiReact<=0){
+  const danger=dist<105?1:.55,defensive=profile==='defensive'?.72:profile==='aggressive'?.25:.48;
+  if(Math.random()<danger*defensive){a.aiState='dodge';a.aiTimer=10+Math.random()*8;if(a.y>=ground-1&&dist<105&&Math.random()<.3)a.vy=-6.8;}
+  a.aiReact=cfg.react+Math.random()*15;
+ }
+ if(a.aiState==='dodge'&&a.aiTimer>0)a.aiVx=-dir*(team?3.3:2.9);
+ else{
+  const ideal=preferred+(team?10:0)+(mem.jumps>2?8:0);
+  if(dist>ideal+28){a.aiState='approach';a.aiVx=dir*cfg.approach;}
+  else if(dist<ideal-34){a.aiState='circle';a.aiVx=-dir*(a.hp/a.max<.28?cfg.retreat+1:cfg.retreat);}
+  else{a.aiState='observe';a.aiVx=0;}
+ }
+ if(!team&&milkPuddles.some(p=>Math.abs(a.x-p.x)<p.radius&&Math.abs(a.y-ground)<55))a.aiVx*=.42;
+ a.x+=a.aiVx*dt;
+ // Utility scores: select from valid actions, weighting range, profile and recent player habits.
+ if(a.aiDecision<=0&&a.cool<=0&&a.attack<=0&&a.aiState!=='dodge'){
+  const canReach=dist<preferred+(team?52:42);
+  if(canReach&&a.aiReact<=0){
+   const scores=[];
+   const add=(type,score)=>scores.push({type,score:Math.max(.01,score)});
+   const close=dist<82,mid=dist<145;
+   add('j',(close?1.15:.5)+(profile==='aggressive'?.45:0)+(profile==='unpredictable'?.2:0));
+   add('k',(mid?1.1:.35)+(profile==='mobile'?.35:0)+(mem.jumps>2?.35:0));
+   if(a.specialCooldown<=0&&dist<preferred+12)add('l',.3+(profile==='tactical'?.25:0)+(profile==='unpredictable'?.45:0));
+   if(profile==='defensive'&&dist<105)add('k',.35);
+   // Avoid repeating the same attack pattern forever.
+   if(mem.lastAttack)scores.forEach(v=>{if(v.type===mem.lastAttack)v.score*=.58;});
+   const total=scores.reduce((n,v)=>n+v.score,0);let pick=Math.random()*total,chosen=scores[0];
+   for(const v of scores){pick-=v.score;if(pick<=0){chosen=v;break;}}
+   // Small deliberate hesitation; easier profiles make more imperfect choices.
+   if(Math.random()>(profile==='aggressive'?.96:.88)){attack(a,chosen.type);mem.lastAttack=chosen.type;}
+   a.aiDecision=cfg.attack+Math.random()*17;
+   a.aiReact=cfg.react+Math.random()*10;
+  }
+ }
+ if(a.aiState==='dodge'&&a.aiTimer<=0){a.aiState='approach';a.aiReact=cfg.react+Math.random()*8;}
+}function update(a,dt){a.cool=Math.max(0,a.cool-dt);a.specialCooldown=Math.max(0,a.specialCooldown-dt);a.mbappeTimer=Math.max(0,a.mbappeTimer-dt);a.benommenTimer=Math.max(0,a.benommenTimer-dt);if(a.attackType==='l'&&a.attack>0)a.specialAnim+=dt;a.stun=Math.max(0,a.stun-dt);a.flash=Math.max(0,a.flash-dt);a.attack=Math.max(0,a.attack-dt);if(a.attack<=0)a.baguetteSwing=false;a.walk+=dt*.13;if(a.hp<=0)return;
 if(a.kind==='hagrid'&&a.hagridPhase){updateHagridRoll(a,dt);return;}
 if(a===hero){a.dir=boss.x>a.x?1:-1;a.block=false;if(a.stun<=0){const moveSpeed=a.benommenTimer>0?1.9:a.mbappeTimer>0?10.2:3.4;if(keys.a)a.x-=moveSpeed*dt;if(keys.d)a.x+=moveSpeed*dt;if(keys.w&&a.y>=ground-1){sfx('jump');a.vy=-11;if(keys.k)attack(a,'q')}if(a.benommenTimer<=0&&a.kind==='basile'){if(keys.l)attack(a,'l');if(keys.j)attack(a,'j');if(keys.k&&!keys.w)attack(a,'k')}else if(a.benommenTimer<=0&&a.kind==='timo'){if(keys.l&&!a.baguetteReady&&a.specialCooldown<=0){a.baguetteReady=true;sfx('special','timo')}if(keys.j&&a.baguetteReady&&a.cool<=0&&a.attack<=0){a.baguetteReady=false;a.baguetteSwing=true;a.specialCooldown=600;a.specialCooldownMax=600;attack(a,'j')}else if(keys.j)attack(a,'j')}else if(a.benommenTimer<=0){if(keys.j)attack(a,'j');if(keys.l)attack(a,'l')}if(a.benommenTimer<=0&&keys.k&&!keys.w)attack(a,'k')}}
 else if(a.team==='team'){
