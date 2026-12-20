@@ -611,7 +611,22 @@ if(special||a.mbappeTimer>0){ctx.save();ctx.globalAlpha=special?.42:.55;ctx.stro
 const tilt=a.hp<=0?0:(a.benommenTimer>0?Math.sin(now*9+a.x*.03)*.15:moving?stride*.035:active?-.035:0);
 ctx.translate(a.x,a.y);ctx.rotate(tilt);ctx.scale(1+squash*.35,1-squash);
 ctx.translate(-a.x,-a.y);
-if(a.kind==='goldenBacku'){ctx.save();ctx.filter='sepia(1) saturate(5) brightness(1.12)';drawCharBaseOld(a);ctx.restore();ctx.save();ctx.globalAlpha=.8;ctx.strokeStyle='#ffe58a';ctx.lineWidth=2;ctx.shadowColor='#ffc629';ctx.shadowBlur=18;ctx.beginPath();ctx.ellipse(a.x,a.y-62,31,61,0,0,Math.PI*2);ctx.stroke();ctx.restore();}else if(['hagrid','basile','basileClone','meienberger','siegenthaler'].includes(a.kind))drawCharBase(a);else drawCharBaseOld(a);
+if(a.kind==='goldenBacku'){
+ // Gold treatment applies to the complete original character: body, clothes, hair and shoes.
+ ctx.save();ctx.filter='grayscale(1) sepia(1) saturate(7) hue-rotate(-7deg) brightness(1.22) contrast(1.08)';drawCharBaseOld(a);ctx.restore();
+ // Bright metallic silhouette and moving reflective aura.
+ ctx.save();ctx.globalAlpha=.72+.18*Math.sin(now*4);ctx.strokeStyle='#fff4a8';ctx.lineWidth=2.4;ctx.shadowColor='#ffca28';ctx.shadowBlur=25;ctx.beginPath();ctx.ellipse(a.x,a.y-66,35+Math.sin(now*2.8)*2,69+Math.cos(now*2.1)*3,0,0,Math.PI*2);ctx.stroke();ctx.restore();
+ // Defined six-pack, drawn over the shirtless gold torso.
+ ctx.save();ctx.translate(a.x,a.y);ctx.scale(a.dir,1);ctx.shadowColor='#fff0a0';ctx.shadowBlur=7;
+ ctx.fillStyle='rgba(255,226,91,.72)';ctx.strokeStyle='rgba(255,247,181,.95)';ctx.lineWidth=1.5;
+ for(let row=0;row<3;row++)for(let col=0;col<2;col++){const x=col?3:-12,y=-87+row*11;ctx.beginPath();ctx.roundRect(x,y,9,8,2.5);ctx.fill();ctx.stroke();}
+ ctx.strokeStyle='rgba(151,91,0,.65)';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(0,-91);ctx.lineTo(0,-52);ctx.stroke();ctx.restore();
+ // Animated gold glints and reflective streaks.
+ ctx.save();ctx.translate(a.x,a.y);ctx.globalCompositeOperation='screen';
+ for(let i=0;i<4;i++){const q=(now*0.7+i*.27)%1;const yy=-115+q*112;ctx.globalAlpha=.48*(1-q);ctx.strokeStyle='#fff8c7';ctx.lineWidth=2.5;ctx.shadowColor='#ffcf36';ctx.shadowBlur=15;ctx.beginPath();ctx.moveTo(-21+q*8,yy);ctx.lineTo(19-q*8,yy-13);ctx.stroke();}
+ for(let i=0;i<8;i++){const ang=now*1.4+i*Math.PI/4,rad=43+Math.sin(now*3+i)*4,px=Math.cos(ang)*rad,py=-77+Math.sin(ang)*69;ctx.globalAlpha=.55+.4*Math.sin(now*6+i);ctx.fillStyle='#fffbd5';ctx.shadowColor='#ffc928';ctx.shadowBlur=17;ctx.beginPath();ctx.arc(px,py,1.8+(i%3)*.7,0,Math.PI*2);ctx.fill();}
+ ctx.restore();
+}else if(['hagrid','basile','basileClone','meienberger','siegenthaler'].includes(a.kind))drawCharBase(a);else drawCharBaseOld(a);
 ctx.restore();
 if(a.benommenTimer>0&&a.hp>0){ctx.save();const wob=now*7;ctx.font='bold 22px system-ui';ctx.textAlign='center';ctx.fillStyle='#f5dfff';ctx.shadowColor='#c18bff';ctx.shadowBlur=14;for(let n=0;n<3;n++){const ang=wob+n*Math.PI*2/3;ctx.fillText('★',a.x+Math.cos(ang)*23,a.y-145+Math.sin(ang)*7);}ctx.font='900 10px system-ui';ctx.fillStyle='#e7d7ff';ctx.fillText('BENOMMEN',a.x,a.y-164);ctx.restore();}
 if(a.mbappeTimer>0&&a.hp>0){ctx.save();ctx.font='900 12px system-ui';ctx.textAlign='center';ctx.fillStyle='#d8edff';ctx.shadowColor='#398dff';ctx.shadowBlur=12;ctx.fillText('MBAPPÉ  '+(a.mbappeTimer/60).toFixed(1)+'s',a.x,a.y-158);ctx.restore();}
