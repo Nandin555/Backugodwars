@@ -424,7 +424,9 @@ function capsule(x1,y1,x2,y2,w,c1,c2){ctx.lineCap='round';ctx.lineJoin='round';c
 function joint(x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ffffff38';ctx.lineWidth=1.2;ctx.stroke()}
 function shoe(x,y,rot){ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.fillStyle='#090e18';ctx.beginPath();ctx.roundRect(-12,-5,25,10,5);ctx.fill();ctx.fillStyle=accent;ctx.fillRect(-7,-5,13,2);ctx.strokeStyle='#ffffff70';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-8,1);ctx.lineTo(8,1);ctx.stroke();ctx.restore()}
 function limb(x1,y1,x2,y2,w,base,hi){capsule(x1,y1,x2,y2,w,base,hi);joint(x2,y2,w*.43,hi)}
-// shadowed boots and articulated legs
+// Golden Backu gets a radiant metallic aura and a fully gold body.
+if(golden){ctx.save();ctx.globalAlpha=.22+.08*Math.sin(now*4);ctx.shadowColor='#ffd52e';ctx.shadowBlur=28;ctx.strokeStyle='#ffe66d';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,-77,43+Math.sin(now*3)*3,78+Math.cos(now*2)*3,0,0,Math.PI*2);ctx.stroke();ctx.restore();for(let i=0;i<5;i++){const ang=now*1.8+i*Math.PI*2/5,px=Math.cos(ang)*39,py=-78+Math.sin(ang)*68;ctx.save();ctx.globalAlpha=.5+.45*Math.sin(now*5+i);ctx.fillStyle='#fff3a0';ctx.shadowColor='#ffc928';ctx.shadowBlur=12;ctx.beginPath();ctx.arc(px,py,1.8+(i%2),0,Math.PI*2);ctx.fill();ctx.restore();}}
+ // shadowed boots and articulated legs
 const stride=fast?walk:walk*.12,legA=stride*.48,legB=-stride*.48;
 const leftHip={x:-9,y:-43},rightHip={x:9,y:-43};
 let frontKneeX=15+Math.sin(legA)*8,frontKneeY=-25-Math.max(0,Math.sin(legA))*5;
@@ -432,20 +434,31 @@ let backKneeX=-15+Math.sin(legB)*7,backKneeY=-24-Math.max(0,Math.sin(legB))*4;
 if(kick>.05){frontKneeX=18+kick*8;frontKneeY=-37-kick*5}
 if(special&&lorenzo){frontKneeX=20+kick*10;frontKneeY=-28-kick*12;backKneeX=-13;backKneeY=-21}
 if(dead){frontKneeY=-19;backKneeY=-20}
-limb(leftHip.x,leftHip.y,backKneeX,backKneeY,8,'#111824','#3d4b60');limb(backKneeX,backKneeY,-16,-5,7,'#101722','#34445b');
-limb(rightHip.x,rightHip.y,frontKneeX,frontKneeY,8,'#111824','#53657d');
+limb(leftHip.x,leftHip.y,backKneeX,backKneeY,8,golden?'#9b6500':'#111824',golden?'#ffe36b':'#3d4b60');limb(backKneeX,backKneeY,-16,-5,7,golden?'#a66c00':'#101722',golden?'#f8cf37':'#34445b');
+limb(rightHip.x,rightHip.y,frontKneeX,frontKneeY,8,golden?'#9b6500':'#111824',golden?'#ffe36b':'#53657d');
 if(special&&lorenzo&&a.specialAnim>57){capsule(frontKneeX,frontKneeY,49+kick*18,-48-kick*4,7,'#111824','#667c98');shoe(53+kick*18,-47-kick*4,-.18)}
 else if(kick>.05){capsule(frontKneeX,frontKneeY,40+kick*20,-46-kick*12,7,'#111824','#60758d');shoe(43+kick*20,-45-kick*12,-.24)}
 else{limb(frontKneeX,frontKneeY,16,-5,7,'#101722','#34445b');shoe(18,-4,0)}
 shoe(-18,-4,0);
-// tailored torso, layered silhouette
-const torso=ctx.createLinearGradient(-27,-105,27,-39);torso.addColorStop(0,accent);torso.addColorStop(.22,dark);torso.addColorStop(.7,dark);torso.addColorStop(1,'#090f1a');
-ctx.fillStyle=torso;ctx.beginPath();ctx.moveTo(-15,-103);ctx.quadraticCurveTo(-29,-98,-28,-78);ctx.lineTo(-23,-43);ctx.quadraticCurveTo(0,-36,23,-43);ctx.lineTo(28,-78);ctx.quadraticCurveTo(29,-98,15,-103);ctx.closePath();ctx.fill();
-ctx.strokeStyle='#ffffff45';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(-20,-91);ctx.quadraticCurveTo(-24,-69,-19,-47);ctx.moveTo(20,-91);ctx.quadraticCurveTo(24,-69,19,-47);ctx.stroke();
-ctx.fillStyle=accent;ctx.globalAlpha=.75;ctx.beginPath();ctx.moveTo(-13,-100);ctx.lineTo(0,-82);ctx.lineTo(13,-100);ctx.lineTo(8,-68);ctx.lineTo(0,-62);ctx.lineTo(-8,-68);ctx.closePath();ctx.fill();ctx.globalAlpha=1;
-ctx.strokeStyle='#ffffff55';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,-80);ctx.lineTo(0,-45);ctx.stroke();
+// Golden Backu is shirtless: sculpted metallic-gold chest and clearly defined six-pack.
+if(golden){
+ ctx.fillStyle=grad(-25,-104,25,-40,'#fff09a','#c98708');ctx.beginPath();ctx.moveTo(-15,-103);ctx.quadraticCurveTo(-29,-98,-28,-78);ctx.lineTo(-23,-43);ctx.quadraticCurveTo(0,-36,23,-43);ctx.lineTo(28,-78);ctx.quadraticCurveTo(29,-98,15,-103);ctx.closePath();ctx.fill();ctx.strokeStyle='#fff1a0';ctx.lineWidth=1.6;ctx.stroke();
+ ctx.fillStyle='#ffdf4c';ctx.strokeStyle='#9c6500';ctx.lineWidth=1;
+ // pectorals
+ ctx.beginPath();ctx.moveTo(-20,-94);ctx.quadraticCurveTo(-10,-103,0,-94);ctx.quadraticCurveTo(-1,-83,-11,-81);ctx.quadraticCurveTo(-20,-82,-20,-94);ctx.fill();ctx.stroke();
+ ctx.beginPath();ctx.moveTo(20,-94);ctx.quadraticCurveTo(10,-103,0,-94);ctx.quadraticCurveTo(1,-83,11,-81);ctx.quadraticCurveTo(20,-82,20,-94);ctx.fill();ctx.stroke();
+ // six-pack panels
+ for(let row=0;row<3;row++)for(let col=0;col<2;col++){const x=col?3:-13,y=-77+row*10;ctx.fillStyle=row%2?'#eeb92b':'#ffe36a';ctx.beginPath();ctx.roundRect(x,y,10,8,3);ctx.fill();ctx.strokeStyle='#a96d00';ctx.lineWidth=.8;ctx.stroke();}
+ ctx.strokeStyle='#9b6500';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(0,-80);ctx.lineTo(0,-47);ctx.moveTo(-18,-77);ctx.lineTo(-15,-48);ctx.moveTo(18,-77);ctx.lineTo(15,-48);ctx.stroke();
+}else{
+ const torso=ctx.createLinearGradient(-27,-105,27,-39);torso.addColorStop(0,accent);torso.addColorStop(.22,dark);torso.addColorStop(.7,dark);torso.addColorStop(1,'#090f1a');
+ ctx.fillStyle=torso;ctx.beginPath();ctx.moveTo(-15,-103);ctx.quadraticCurveTo(-29,-98,-28,-78);ctx.lineTo(-23,-43);ctx.quadraticCurveTo(0,-36,23,-43);ctx.lineTo(28,-78);ctx.quadraticCurveTo(29,-98,15,-103);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#ffffff45';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(-20,-91);ctx.quadraticCurveTo(-24,-69,-19,-47);ctx.moveTo(20,-91);ctx.quadraticCurveTo(24,-69,19,-47);ctx.stroke();
+ ctx.fillStyle=accent;ctx.globalAlpha=.75;ctx.beginPath();ctx.moveTo(-13,-100);ctx.lineTo(0,-82);ctx.lineTo(13,-100);ctx.lineTo(8,-68);ctx.lineTo(0,-62);ctx.lineTo(-8,-68);ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+ ctx.strokeStyle='#ffffff55';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,-80);ctx.lineTo(0,-45);ctx.stroke();
+}
 // costume-specific insignia and fabric panels
-if(backu){ctx.fillStyle='#0a111e';ctx.fillRect(-23,-88,8,39);ctx.fillRect(15,-88,8,39);ctx.fillStyle='#8bd9e8';ctx.fillRect(-2,-76,4,17);ctx.fillStyle='#d9edf0';ctx.fillRect(-1,-73,2,7)}
+if(backu&&!golden){ctx.fillStyle='#0a111e';ctx.fillRect(-23,-88,8,39);ctx.fillRect(15,-88,8,39);ctx.fillStyle='#8bd9e8';ctx.fillRect(-2,-76,4,17);ctx.fillStyle='#d9edf0';ctx.fillRect(-1,-73,2,7)}
 if(lorenzo){ctx.fillStyle='#e7e9e6';ctx.beginPath();ctx.moveTo(-12,-99);ctx.lineTo(0,-82);ctx.lineTo(12,-99);ctx.lineTo(8,-45);ctx.lineTo(-8,-45);ctx.closePath();ctx.fill();ctx.strokeStyle='#9da9b8';ctx.beginPath();ctx.moveTo(-18,-90);ctx.lineTo(0,-77);ctx.lineTo(18,-90);ctx.stroke()}
 if(woj){ctx.strokeStyle='#8dcaff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-20,-83);ctx.lineTo(-23,-48);ctx.moveTo(20,-83);ctx.lineTo(23,-48);ctx.stroke();ctx.fillStyle='#d9e9fa';ctx.fillRect(-2,-79,4,30);ctx.fillStyle='#f2f7ff';ctx.fillRect(-1,-73,2,4);ctx.fillRect(-1,-60,2,4)}
 if(hussein){ctx.fillStyle='#d4aa69';ctx.beginPath();ctx.arc(0,-72,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f1d7a4';ctx.lineWidth=1;ctx.stroke()}
@@ -457,14 +470,14 @@ let frontElbow={x:29+armReach*.28,y:-72-armReach*.12},frontHand={x:32+armReach,y
 if(guard){rearElbow={x:-28,y:-91};rearHand={x:-14,y:-112};frontElbow={x:27,y:-92};frontHand={x:12,y:-113}}
 if(a.attackType==='k'||a.attackType==='q'){frontElbow={x:28+kick*4,y:-66};frontHand={x:28+kick*5,y:-50}}
 if(special&&lorenzo){frontElbow={x:28,y:-78};frontHand={x:21,y:-97}}
-limb(-18,-94,rearElbow.x,rearElbow.y,10,dark,accent);limb(rearElbow.x,rearElbow.y,rearHand.x,rearHand.y,7,skin,'#f0c5a3');joint(rearHand.x,rearHand.y,6,skin);
-limb(18,-94,frontElbow.x,frontElbow.y,10,dark,accent);limb(frontElbow.x,frontElbow.y,frontHand.x,frontHand.y,7,skin,'#f0c5a3');
+limb(-18,-94,rearElbow.x,rearElbow.y,10,golden?'#a66c00':dark,golden?'#ffe36b':accent);limb(rearElbow.x,rearElbow.y,rearHand.x,rearHand.y,7,skin,golden?'#fff0a0':'#f0c5a3');joint(rearHand.x,rearHand.y,6,skin);
+limb(18,-94,frontElbow.x,frontElbow.y,10,golden?'#a66c00':dark,golden?'#ffe36b':accent);limb(frontElbow.x,frontElbow.y,frontHand.x,frontHand.y,7,skin,golden?'#fff0a0':'#f0c5a3');
 ctx.fillStyle=skin;ctx.beginPath();ctx.arc(frontHand.x,frontHand.y,7,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ffffff55';ctx.lineWidth=1;ctx.stroke();
 if(a.attackType==='j'&&a.attack>0){ctx.fillStyle=skin;ctx.beginPath();ctx.arc(frontHand.x+5,frontHand.y,7,0,Math.PI*2);ctx.fill();}
 // neck and detailed head
 ctx.fillStyle=skin;ctx.beginPath();ctx.roundRect(-7,-117,14,20,5);ctx.fill();
 const headY=-133+(hitPose*2);const headW=hussein?24:boss?21:20,headH=24;
-const face=ctx.createLinearGradient(-headW,headY-headH,headW,headY+headH);face.addColorStop(0,'#f0c9aa');face.addColorStop(.48,skin);face.addColorStop(1,sahur?'#75451f':'#704a3d');
+const face=ctx.createLinearGradient(-headW,headY-headH,headW,headY+headH);face.addColorStop(0,golden?'#fff2a0':'#f0c9aa');face.addColorStop(.48,skin);face.addColorStop(1,golden?'#9b6500':sahur?'#75451f':'#704a3d');
 ctx.fillStyle=face;ctx.beginPath();ctx.ellipse(0,headY,headW,headH,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ffffff35';ctx.lineWidth=1.2;ctx.stroke();
 ctx.fillStyle=skin;ctx.beginPath();ctx.ellipse(-headW+1,headY+1,4,7,0,0,Math.PI*2);ctx.ellipse(headW-1,headY+1,4,7,0,0,Math.PI*2);ctx.fill();
 // hair shapes with individual curls / fringe
