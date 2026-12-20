@@ -440,16 +440,10 @@ if(special&&lorenzo&&a.specialAnim>57){capsule(frontKneeX,frontKneeY,49+kick*18,
 else if(kick>.05){capsule(frontKneeX,frontKneeY,40+kick*20,-46-kick*12,7,'#111824','#60758d');shoe(43+kick*20,-45-kick*12,-.24)}
 else{limb(frontKneeX,frontKneeY,16,-5,7,'#101722','#34445b');shoe(18,-4,0)}
 shoe(-18,-4,0);
-// Golden Backu is shirtless: sculpted metallic-gold chest and clearly defined six-pack.
+// Golden Backu is shirtless, with a smooth gold torso and no visible muscle definition.
 if(golden){
  ctx.fillStyle=grad(-25,-104,25,-40,'#fff09a','#c98708');ctx.beginPath();ctx.moveTo(-15,-103);ctx.quadraticCurveTo(-29,-98,-28,-78);ctx.lineTo(-23,-43);ctx.quadraticCurveTo(0,-36,23,-43);ctx.lineTo(28,-78);ctx.quadraticCurveTo(29,-98,15,-103);ctx.closePath();ctx.fill();ctx.strokeStyle='#fff1a0';ctx.lineWidth=1.6;ctx.stroke();
- ctx.fillStyle='#ffdf4c';ctx.strokeStyle='#9c6500';ctx.lineWidth=1;
- // pectorals
- ctx.beginPath();ctx.moveTo(-20,-94);ctx.quadraticCurveTo(-10,-103,0,-94);ctx.quadraticCurveTo(-1,-83,-11,-81);ctx.quadraticCurveTo(-20,-82,-20,-94);ctx.fill();ctx.stroke();
- ctx.beginPath();ctx.moveTo(20,-94);ctx.quadraticCurveTo(10,-103,0,-94);ctx.quadraticCurveTo(1,-83,11,-81);ctx.quadraticCurveTo(20,-82,20,-94);ctx.fill();ctx.stroke();
- // six-pack panels
- for(let row=0;row<3;row++)for(let col=0;col<2;col++){const x=col?3:-13,y=-77+row*10;ctx.fillStyle=row%2?'#eeb92b':'#ffe36a';ctx.beginPath();ctx.roundRect(x,y,10,8,3);ctx.fill();ctx.strokeStyle='#a96d00';ctx.lineWidth=.8;ctx.stroke();}
- ctx.strokeStyle='#9b6500';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(0,-80);ctx.lineTo(0,-47);ctx.moveTo(-18,-77);ctx.lineTo(-15,-48);ctx.moveTo(18,-77);ctx.lineTo(15,-48);ctx.stroke();
+ ctx.globalAlpha=.32;ctx.strokeStyle='#fff4b0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-19,-91);ctx.quadraticCurveTo(-23,-70,-18,-49);ctx.moveTo(19,-91);ctx.quadraticCurveTo(23,-70,18,-49);ctx.stroke();ctx.globalAlpha=1;
 }else{
  const torso=ctx.createLinearGradient(-27,-105,27,-39);torso.addColorStop(0,accent);torso.addColorStop(.22,dark);torso.addColorStop(.7,dark);torso.addColorStop(1,'#090f1a');
  ctx.fillStyle=torso;ctx.beginPath();ctx.moveTo(-15,-103);ctx.quadraticCurveTo(-29,-98,-28,-78);ctx.lineTo(-23,-43);ctx.quadraticCurveTo(0,-36,23,-43);ctx.lineTo(28,-78);ctx.quadraticCurveTo(29,-98,15,-103);ctx.closePath();ctx.fill();
