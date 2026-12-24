@@ -63,7 +63,7 @@ app.get('/api/me', auth, async (req, res) => {
 });
 app.get('/api/lobbies', auth, async (_req, res) => {
   const { data, error } = await admin.from('lobbies')
-    .select('id, invite_code, is_public, mode, status, created_at, lobby_members(profile_id, character, ready, profiles(username, rating))')
+    .select('id, is_public, mode, status, created_at, lobby_members(profile_id, character, ready, profiles(username, rating))')
     .eq('status', 'waiting').eq('is_public', true).order('created_at', { ascending: false }).limit(30);
   if (error) return res.status(500).json({ error: 'LOBBY_LIST_FAILED' });
   res.json({ lobbies: data || [] });
@@ -95,13 +95,13 @@ app.post('/api/lobbies/join-by-code', auth, async (req, res) => {
   if (!/^[A-F0-9]{8}$/.test(code)) return res.status(400).json({ error: 'INVALID_CODE' });
   const { data: lobby, error } = await admin.from('lobbies').select('id,status').eq('invite_code', code).maybeSingle();
   if (error || !lobby || lobby.status !== 'waiting') return res.status(404).json({ error: 'LOBBY_NOT_FOUND' });
-  return joinLobby(req, res, lobby.id);
+  return joinLobby(req, res, lobby.id, true);
 });
 app.post('/api/lobbies/:id/join', auth, async (req, res) => joinLobby(req, res, req.params.id));
-async function joinLobby(req, res, lobbyId) {
+async function joinLobby(req, res, lobbyId, viaInviteCode = false) {
   try {
     const { data: lobby } = await admin.from('lobbies').select('*').eq('id', lobbyId).maybeSingle();
-    if (!lobby || lobby.status !== 'waiting') return res.status(404).json({ error: 'LOBBY_NOT_JOINABLE' });
+    if (!lobby || lobby.status !== 'waiting' || (!lobby.is_public && !viaInviteCode)) return res.status(404).json({ error: 'LOBBY_NOT_JOINABLE' });
     const { data: members } = await admin.from('lobby_members').select('profile_id').eq('lobby_id', lobbyId);
     if ((members || []).length >= (lobby.mode === 'teams' ? 4 : 2) && !(members || []).some(m => m.profile_id === req.user.id))
       return res.status(409).json({ error: 'LOBBY_FULL' });
