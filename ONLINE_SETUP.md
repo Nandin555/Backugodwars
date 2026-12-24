@@ -24,3 +24,14 @@ This folder adds the first real backend layer. The game remains hosted on GitHub
 
 ## Free-tier caveats
 Supabase Free projects can pause after inactivity. Render Free Web Services spin down after 15 minutes without inbound traffic and can take about a minute to wake. This is suitable for testing, not reliable competitive matchmaking. See provider documentation before public launch.
+
+## Connect the game client
+
+After the server is deployed, edit `online-config.js` in the repository and fill in:
+- `supabaseUrl`: Supabase Project URL
+- `supabaseAnonKey`: Supabase publishable/anon key (safe for browser use with RLS)
+- `apiUrl`: the Render service URL, for example `https://legends-arena-server.onrender.com`
+
+Never put `SUPABASE_SERVICE_ROLE_KEY` in `online-config.js` or in any browser file. It belongs only in the Render environment settings.
+
+The Online-Arena panel in the game currently supports account registration/login, public lobby listing, private/public lobby creation, invite-code joining, ready toggles, leaving, and lobby updates. The account and lobby UI needs the configured services above before it can connect.
