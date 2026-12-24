@@ -23,7 +23,7 @@ app.use(express.json({ limit: '32kb' }));
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'legends-arena', version: '0.1.0' }));
 
 async function auth(req, res, next) {
-  const token = (req.headers.authorization || '').replace(/^Bearer\\s+/i, '');
+  const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!token) return res.status(401).json({ error: 'AUTH_REQUIRED' });
   const { data, error } = await authClient.auth.getUser(token);
   if (error || !data.user) return res.status(401).json({ error: 'INVALID_SESSION' });
