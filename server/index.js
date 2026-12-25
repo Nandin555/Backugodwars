@@ -42,7 +42,8 @@ async function ensureProfile(user) {
   const username = safeUsername(user.user_metadata?.username || user.email?.split('@')[0], fallback);
   const { data, error } = await admin.from('profiles').insert({ id: user.id, username }).select('*').single();
   if (!error) return data;
-  if (error.code === '23505') { const taken = new Error('USERNAME_TAKEN'); taken.code = 'USERNAME_TAKEN'; throw taken; }\n  throw error;
+  if (error.code === '23505') { const taken = new Error('USERNAME_TAKEN'); taken.code = 'USERNAME_TAKEN'; throw taken; }
+  throw error;
 }
 async function getLobby(lobbyId) {
   const { data, error } = await admin.from('lobbies').select('*, lobby_members(profile_id, character, ready, profiles(username, rating))').eq('id', lobbyId).maybeSingle();
