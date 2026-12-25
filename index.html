@@ -61,7 +61,7 @@ html,body,#game{background:#07150f}
 <div id="onlineStatus" class="online-status" role="status">Verbindung wird vorbereitet …</div>
 </div>
 <div id="onlineLobbyArea" hidden>
-<div class="online-profile-row"><div><div class="online-muted">ANGEMELDET ALS</div><strong id="onlineAccount">Spieler</strong></div><button id="onlineLogout">ABMELDEN</button></div>
+<div class="online-profile-row"><div><div class="online-muted">ANGEMELDET ALS</div><strong id="onlineAccount">Spieler</strong></div><button id="onlineLogout">ABMELDEN</button></div><div id="onlineLobbyStatus" class="online-status" role="status"></div>
 <div class="online-lobby-menu">
 <div class="online-auth-title">Bereit für den Kampf?</div>
 <p class="online-muted">Erstelle eine neue Lobby oder tritt einer bestehenden Lobby bei.</p>
@@ -732,7 +732,7 @@ const joy=$('joystick'),knob=$('joyKnob');let joyPointer=null;function moveJoy(e
 renderProfile();renderCharacterSelection();drawMenuPreviews();
 
 const oc=window.LEGENDS_ONLINE_CONFIG||{};let osb=null,oss=null,ows=null,olobby=null;
-const ostatus=t=>{if($('onlineStatus'))$('onlineStatus').textContent=t};
+const ostatus=t=>{if($('onlineStatus'))$('onlineStatus').textContent=t;if($('onlineLobbyStatus'))$('onlineLobbyStatus').textContent=t};
 const oesc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let onlineAuthMode='signup',onlineAfterRunning=false;
 function oshowAuth(mode='signup'){onlineAuthMode=mode;$('onlineAuthPane').hidden=false;$('onlineLobbyArea').hidden=true;$('onlineAuthTitle').textContent=mode==='signup'?'Willkommen bei Legends of the Arena':'Schön, dass du zurück bist';$('onlineAuthHint').textContent=mode==='signup'?'Erstelle dein Profil, um Online-Lobbys zu spielen.':'Melde dich mit deinem Konto an.';$('onlineConfirmWrap').hidden=mode!=='signup';$('onlinePassword').autocomplete=mode==='signup'?'new-password':'current-password';$('onlineAuthSubmit').textContent=mode==='signup'?'PROFIL ERSTELLEN':'ANMELDEN';$('onlineModeToggle').textContent=mode==='signup'?'Du hast bereits ein Konto? Anmelden':'Noch kein Konto? Profil erstellen';$('onlineForgot').hidden=mode==='signup';$('onlinePasswordConfirm').value='';}
