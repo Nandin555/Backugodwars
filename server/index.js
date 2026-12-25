@@ -168,7 +168,8 @@ app.get('/api/friends', auth, async(req,res)=>{
   const ids=[...(a.data||[]).map(x=>x.user_high),...(b.data||[]).map(x=>x.user_low)];
   let friends=[];
   if(ids.length){const [p,pr]=await Promise.all([admin.from('profiles').select('id,username,rating,highest_rating,ranked_wins').in('id',ids),admin.from('player_presence').select('user_id,status,last_seen').in('user_id',ids)]);if(p.error||pr.error)return res.status(500).json({error:'FRIENDS_LOAD_FAILED'});friends=(p.data||[]).map(x=>({...x,presence:(pr.data||[]).find(y=>y.user_id===x.id)||{status:'offline'}}))}
-  const incomingIds=(incoming.data||[]).map(x=>x.sender_id);let incomingProfiles=[];if(incomingIds.length){const {data:p,error:pe}=await admin.from('profiles').select('id,username').in('id',incomingIds);if(pe)return res.status(500).json({error:'FRIENDS_LOAD_FAILED'});incomingProfiles=p||[]}\n  res.json({friends,incoming:(incoming.data||[]).map(x=>({...x,profiles:incomingProfiles.find(p=>p.id===x.sender_id)||null})),outgoing:outgoing.data||[]});
+  const incomingIds=(incoming.data||[]).map(x=>x.sender_id);let incomingProfiles=[];if(incomingIds.length){const {data:p,error:pe}=await admin.from('profiles').select('id,username').in('id',incomingIds);if(pe)return res.status(500).json({error:'FRIENDS_LOAD_FAILED'});incomingProfiles=p||[]}
+  res.json({friends,incoming:(incoming.data||[]).map(x=>({...x,profiles:incomingProfiles.find(p=>p.id===x.sender_id)||null})),outgoing:outgoing.data||[]});
 });
 app.post('/api/friends/request',auth,async(req,res)=>{
   const target=String(req.body?.userId||'');
@@ -210,11 +211,14 @@ app.post('/api/friends/invite',auth,async(req,res)=>{
   res.status(201).json({ok:true,id:data.id});
 });
 app.get('/api/invites',auth,async(req,res)=>{
- const {data,error}=await admin.from('lobby_invites').select('id,lobby_id,inviter_id,created_at,lobbies(invite_code,mode,status),profiles:inviter_id(username)').eq('invitee_id',req.user.id).eq('status','pending').order('created_at',{ascending:false}).limit(30);
+ const {data,error}=await admin.from('lobby_invites').select('id,lobby_id,inviter_id,created_at,lobbies(invite_code,mode,status)').eq('invitee_id',req.user.id).eq('status','pending').order('created_at',{ascending:false}).limit(30);
  if(error)return res.status(500).json({error:'INVITES_LOAD_FAILED'});
- res.json({invites:data||[]});
+ const ids=(data||[]).map(x=>x.inviter_id);let profiles=[];
+ if(ids.length){const {data:p,error:pe}=await admin.from('profiles').select('id,username').in('id',ids);if(pe)return res.status(500).json({error:'INVITES_LOAD_FAILED'});profiles=p||[]}
+ res.json({invites:(data||[]).map(x=>({...x,profiles:profiles.find(p=>p.id===x.inviter_id)||null}))});
 });
-\n
+
+
 app.get('/api/leaderboard',auth,async(req,res)=>{
  const scope=req.query.scope==='friends'?'friends':'global';let ids=null;
  if(scope==='friends'){
@@ -228,7 +232,8 @@ app.get('/api/leaderboard',auth,async(req,res)=>{
  const {data,error}=await q;if(error)return res.status(500).json({error:'LEADERBOARD_FAILED'});
  res.json({scope,players:data||[]});
 });
-\nconst wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
 wss.on('connection', socket => {
   socket.isAlive = true;
   socket.on('pong', () => { socket.isAlive = true; });
