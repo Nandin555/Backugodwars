@@ -214,6 +214,20 @@ app.get('/api/invites',auth,async(req,res)=>{
  if(error)return res.status(500).json({error:'INVITES_LOAD_FAILED'});
  res.json({invites:data||[]});
 });
+\n
+app.get('/api/leaderboard',auth,async(req,res)=>{
+ const scope=req.query.scope==='friends'?'friends':'global';let ids=null;
+ if(scope==='friends'){
+  const uid=req.user.id;
+  const [a,b]=await Promise.all([admin.from('friendships').select('user_high').eq('user_low',uid),admin.from('friendships').select('user_low').eq('user_high',uid)]);
+  if(a.error||b.error)return res.status(500).json({error:'LEADERBOARD_FAILED'});
+  ids=[uid,...(a.data||[]).map(x=>x.user_high),...(b.data||[]).map(x=>x.user_low)];
+ }
+ let q=admin.from('profiles').select('id,username,rating,highest_rating,ranked_wins,ranked_losses,created_at').order('rating',{ascending:false}).order('highest_rating',{ascending:false}).limit(100);
+ if(ids)q=q.in('id',ids);
+ const {data,error}=await q;if(error)return res.status(500).json({error:'LEADERBOARD_FAILED'});
+ res.json({scope,players:data||[]});
+});
 \nconst wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
 wss.on('connection', socket => {
   socket.isAlive = true;
