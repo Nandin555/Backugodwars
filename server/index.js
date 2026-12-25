@@ -42,15 +42,7 @@ async function ensureProfile(user) {
   const username = safeUsername(user.user_metadata?.username || user.email?.split('@')[0], fallback);
   const { data, error } = await admin.from('profiles').insert({ id: user.id, username }).select('*').single();
   if (!error) return data;
-  // If two friends choose the same public name, keep both accounts usable
-  // and make the second name unique without exposing email addresses.
-  if (error.code === '23505') {
-    const uniqueName = safeUsername(username.slice(0, 11) + '_' + user.id.slice(0, 6), fallback);
-    const retry = await admin.from('profiles').insert({ id: user.id, username: uniqueName }).select('*').single();
-    if (retry.error) throw retry.error;
-    return retry.data;
-  }
-  throw error;
+  if (error.code === '23505') { const taken = new Error('USERNAME_TAKEN'); taken.code = 'USERNAME_TAKEN'; throw taken; }\n  throw error;
 }
 async function getLobby(lobbyId) {
   const { data, error } = await admin.from('lobbies').select('*, lobby_members(profile_id, character, ready, profiles(username, rating))').eq('id', lobbyId).maybeSingle();
