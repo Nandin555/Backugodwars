@@ -161,14 +161,14 @@ app.get('/api/friends', auth, async(req,res)=>{
   const [a,b,incoming,outgoing]=await Promise.all([
     admin.from('friendships').select('user_low,user_high').eq('user_low',uid),
     admin.from('friendships').select('user_low,user_high').eq('user_high',uid),
-    admin.from('friend_requests').select('id,sender_id,created_at,profiles:sender_id(username)').eq('receiver_id',uid).eq('status','pending').order('created_at',{ascending:false}),
+    admin.from('friend_requests').select('id,sender_id,created_at').eq('receiver_id',uid).eq('status','pending').order('created_at',{ascending:false}),
     admin.from('friend_requests').select('id,receiver_id,created_at').eq('sender_id',uid).eq('status','pending').order('created_at',{ascending:false})
   ]);
   if(a.error||b.error||incoming.error||outgoing.error)return res.status(500).json({error:'FRIENDS_LOAD_FAILED'});
   const ids=[...(a.data||[]).map(x=>x.user_high),...(b.data||[]).map(x=>x.user_low)];
   let friends=[];
   if(ids.length){const [p,pr]=await Promise.all([admin.from('profiles').select('id,username,rating,highest_rating,ranked_wins').in('id',ids),admin.from('player_presence').select('user_id,status,last_seen').in('user_id',ids)]);if(p.error||pr.error)return res.status(500).json({error:'FRIENDS_LOAD_FAILED'});friends=(p.data||[]).map(x=>({...x,presence:(pr.data||[]).find(y=>y.user_id===x.id)||{status:'offline'}}))}
-  res.json({friends,incoming:incoming.data||[],outgoing:outgoing.data||[]});
+  const incomingIds=(incoming.data||[]).map(x=>x.sender_id);let incomingProfiles=[];if(incomingIds.length){const {data:p,error:pe}=await admin.from('profiles').select('id,username').in('id',incomingIds);if(pe)return res.status(500).json({error:'FRIENDS_LOAD_FAILED'});incomingProfiles=p||[]}\n  res.json({friends,incoming:(incoming.data||[]).map(x=>({...x,profiles:incomingProfiles.find(p=>p.id===x.sender_id)||null})),outgoing:outgoing.data||[]});
 });
 app.post('/api/friends/request',auth,async(req,res)=>{
   const target=String(req.body?.userId||'');
