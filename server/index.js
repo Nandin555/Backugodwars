@@ -376,8 +376,13 @@ async function ensureMatchRuntime(lobby) {
     const savedPlayers = saved.state?.players;
     const validRoster = savedPlayers && Object.keys(savedPlayers).length === members.length &&
       members.every(member => savedPlayers[member.profile_id]?.character === member.character);
+    const validState = saved.state?.matchId === lobby.match_id && saved.state?.mode === lobby.mode &&
+      Number.isSafeInteger(saved.state?.tick) && saved.state.tick >= 0 &&
+      Array.isArray(saved.state?.enemies) && Array.isArray(saved.state?.projectiles) &&
+      Array.isArray(saved.state?.areaEffects) && Array.isArray(saved.state?.clones) &&
+      Array.isArray(saved.state?.hearts);
     if (!Number.isFinite(age) || age > 24 * 60 * 60 * 1000 || saved.state?.status !== 'running' ||
-        saved.state?.matchId !== lobby.match_id || saved.state?.mode !== lobby.mode || !validRoster) {
+        !validState || !validRoster) {
       await admin.from('lobbies').update({ status: 'closed' }).eq('id', lobby.id).eq('status', 'playing');
       return null;
     }
