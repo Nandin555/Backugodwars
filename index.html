@@ -30,7 +30,7 @@ html,body,#game{background:#07150f}
 .online-auth-pane{max-width:390px;margin:28px auto 8px;text-align:left}.online-auth-title{font-size:clamp(22px,5vw,30px);font-weight:1000;line-height:1.15;color:#f4d18b;text-align:center;margin:12px 0}
 .online-auth-pane>.online-muted,.online-lobby-menu>.online-muted{text-align:center;margin:10px 0 22px}.online-label{display:block;margin:14px 0 6px;color:#dce8df;font-size:12px;font-weight:800}
 .online-shell input{display:block;width:100%;min-width:0;border:1px solid #ffffff40;border-radius:11px;background:#06130f;color:#fff;padding:13px;font:inherit;font-size:15px}
-.online-main-button{display:block;width:100%;margin:20px 0 10px;padding:14px!important;font-size:13px!important}
+.online-main-button{display:block;width:100%;margin:20px 0 10px;padding:14px!important;font-size:13px!important}.online-main-button:disabled{opacity:.78;cursor:wait;filter:saturate(.75)}.online-spinner{display:inline-block;width:13px;height:13px;margin-right:9px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:onlineSpin .7s linear infinite}@keyframes onlineSpin{to{transform:rotate(360deg)}}
 .online-text-button{display:block;width:100%;margin:8px 0;background:transparent;border:0;color:#b9eaff;font-size:11px!important;text-transform:none;letter-spacing:0}
 .online-status{min-height:18px;margin-top:15px;text-align:center;color:#b8c5d9;font-size:11px}
 .online-profile-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;border:1px solid #ffffff25;border-radius:14px;background:#06130f88}
@@ -812,7 +812,55 @@ function openAccountProfile(){ $('onlineScreen').style.display='grid'; if(oss){o
 $('accountProfileBtn').onclick=openAccountProfile;
 $('onlineBack').onclick=()=>{$('onlineScreen').style.display='none';};
 $('onlineModeToggle').onclick=()=>{oshowAuth(onlineAuthMode==='signup'?'login':'signup');ostatus('');};
-$('onlineAuthSubmit').onclick=async()=>{if(!osb)return ostatus('Online-Anmeldung ist nicht konfiguriert.');const email=$('onlineEmail').value.trim(),password=$('onlinePassword').value;if(!email||!password)return ostatus('Bitte E-Mail-Adresse und Passwort eingeben.');if(onlineAuthMode==='signup'){const username=$('onlineUsername').value.trim();if(!/^[a-zA-Z0-9_ ]{3,18}$/.test(username))return ostatus('Der Spielername muss 3–18 Zeichen haben (Buchstaben, Zahlen, Leerzeichen oder _).');if(password.length<8)return ostatus('Das Passwort muss mindestens 8 Zeichen haben.');if(password!==$('onlinePasswordConfirm').value)return ostatus('Die Passwörter stimmen nicht überein.');try{const availability=await fetch(oc.apiUrl.replace(/\/$/,'')+'/api/username-available?name='+encodeURIComponent(username));const check=await availability.json();if(!availability.ok||!check.available)return ostatus('Dieser Spielername ist bereits vergeben. Bitte wähle einen anderen.');}catch(e){return ostatus('Spielername konnte nicht geprüft werden. Bitte versuche es erneut.');}const {data,error}=await osb.auth.signUp({email,password,options:{data:{username}}});if(error)return ostatus('Registrierung: '+error.message);if(data.session){oss=data.session;await oafter()}else ostatus('Konto erstellt. Bitte bestätige deine E-Mail-Adresse über den zugesandten Link und melde dich danach an.');}else{const {error}=await osb.auth.signInWithPassword({email,password});if(error)ostatus('Anmeldung: '+error.message);}};
+let onlineAuthBusy=false;
+function onlineAuthError(error){
+ const message=String(error?.message||'');
+ const code=String(error?.code||'');
+ if(/already registered|user already exists/i.test(message))return 'Diese E-Mail-Adresse ist bereits registriert. Bitte melde dich an.';
+ if(/password.*(short|weak)|at least 8|minimum.*8/i.test(message))return 'Das Passwort muss mindestens 8 Zeichen haben.';
+ if(/invalid.*email|email.*invalid/i.test(message))return 'Bitte gib eine gültige E-Mail-Adresse ein.';
+ if(/rate limit|too many requests|email rate limit/i.test(message)||code==='over_email_send_rate_limit')return 'Zu viele Versuche. Bitte warte kurz und versuche es später erneut.';
+ if(/fetch|network|failed to|timeout/i.test(message))return 'Verbindung fehlgeschlagen. Bitte prüfe deine Internetverbindung.';
+ return message||'Unbekannter Fehler. Bitte versuche es erneut.';
+}
+$('onlineAuthSubmit').onclick=async()=>{
+ if(onlineAuthBusy)return;
+ if(!osb)return ostatus('Online-Anmeldung ist nicht konfiguriert.');
+ const email=$('onlineEmail').value.trim(),password=$('onlinePassword').value;
+ if(!email||!password)return ostatus('Bitte E-Mail-Adresse und Passwort eingeben.');
+ const signup=onlineAuthMode==='signup';
+ let username='';
+ if(signup){
+  username=$('onlineUsername').value.trim();
+  if(!/^[a-zA-Z0-9_ ]{3,18}$/.test(username))return ostatus('Der Spielername muss 3–18 Zeichen haben (Buchstaben, Zahlen, Leerzeichen oder _).');
+  if(password.length<8)return ostatus('Das Passwort muss mindestens 8 Zeichen haben.');
+  if(password!==$('onlinePasswordConfirm').value)return ostatus('Die Passwörter stimmen nicht überein.');
+ }
+ onlineAuthBusy=true;
+ const submit=$('onlineAuthSubmit'),original=signup?'PROFIL ERSTELLEN':'ANMELDEN';
+ submit.disabled=true;submit.setAttribute('aria-busy','true');submit.innerHTML='<span class="online-spinner" aria-hidden="true"></span>'+(signup?'Profil wird erstellt …':'Anmeldung läuft …');
+ ostatus(signup?'Dein Profil wird sicher erstellt …':'Du wirst angemeldet …');
+ try{
+  if(signup){
+   const availability=await fetch(oc.apiUrl.replace(/\/$/,'')+'/api/username-available?name='+encodeURIComponent(username));
+   const check=await availability.json();
+   if(!availability.ok)throw new Error(check.error==='INVALID_USERNAME'?'Ungültiger Spielername.':'Spielername konnte nicht geprüft werden.');
+   if(!check.available)throw new Error('USERNAME_TAKEN');
+   const {data,error}=await osb.auth.signUp({email,password,options:{data:{username}}});
+   if(error)throw error;
+   if(data.session){oss=data.session;await oafter();}
+   else ostatus('Konto wurde angelegt, aber Supabase verlangt noch eine E-Mail-Bestätigung. Deaktiviere im Supabase-Dashboard unter Authentication → Sign In / Providers → Email die Option „Confirm email“ und versuche es erneut.');
+  }else{
+   const {data,error}=await osb.auth.signInWithPassword({email,password});
+   if(error)throw error;
+   if(data.session){oss=data.session;await oafter();}
+  }
+ }catch(error){
+  ostatus(error?.message==='USERNAME_TAKEN'?'Dieser Spielername ist bereits vergeben. Bitte wähle einen anderen.':'Fehler: '+onlineAuthError(error));
+ }finally{
+  onlineAuthBusy=false;submit.disabled=false;submit.removeAttribute('aria-busy');submit.textContent=original;
+ }
+};
 $('onlineForgot').onclick=async()=>{if(!osb)return ostatus('Online-Anmeldung ist nicht konfiguriert.');const email=$('onlineEmail').value.trim();if(!email)return ostatus('Bitte zuerst deine E-Mail-Adresse eingeben.');const {error}=await osb.auth.resetPasswordForEmail(email,{redirectTo:location.href});ostatus(error?'Passwort zurücksetzen: '+error.message:'Falls ein Konto mit dieser E-Mail existiert, wurde ein Link zum Zurücksetzen gesendet.');};
 $('onlineLogout').onclick=async()=>{onlineSaveReady=false;clearTimeout(onlineSaveTimer);if(osb)await osb.auth.signOut();};$('onlineCreatePrivate').onclick=()=>ocreate(false);$('onlineCreatePublic').onclick=()=>ocreate(true);$('onlineRefresh').onclick=()=>olist().catch(e=>ostatus(e.message));
 $('onlineJoinCode').onclick=async()=>{try{const d=await oapi('/api/lobbies/join-by-code',{method:'POST',body:JSON.stringify({code:$('onlineInviteCode').value,character:chosen})});orender(d.lobby);osub(d.lobby.id);await olist()}catch(e){ostatus('Beitritt: '+e.message)}};
