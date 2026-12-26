@@ -177,7 +177,6 @@ function stepBossAI(state, boss, dt) {
 }
 export function stepGameState(state, dt = 1 / TICK_RATE, now = Date.now()) {
   if (state.status !== 'running') return state;
-  state.lastCombatEvents = [];
   const frames = dt * 60;
   for (const player of Object.values(state.players)) {
     player.cooldown = Math.max(0, player.cooldown - frames);
