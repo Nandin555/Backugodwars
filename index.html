@@ -824,6 +824,7 @@ function onlineJoinMatch(lobby,reconnect=false){
 }
 function onlineReceiveSnapshot(snapshot){
  if(!snapshot||snapshot.type!=='game_snapshot'||snapshot.matchId!==onlineMatch.matchId||!Number.isSafeInteger(snapshot.seq)||snapshot.seq<=onlineMatch.lastSeq)return;
+ if(onlineMatch.lastSeq>0&&snapshot.seq-onlineMatch.lastSeq>10&&wsAuthed&&ows?.readyState===WebSocket.OPEN)ows.send(JSON.stringify({type:'match_resync',lobbyId:onlineMatch.lobbyId,matchId:onlineMatch.matchId}));
  onlineMatch.lastSeq=snapshot.seq;onlineSnapshotPrev=onlineSnapshotCurrent;onlineSnapshotCurrent={data:snapshot,receivedAt:performance.now()};
 }
 function onlineApplySnapshot(now){
@@ -841,7 +842,7 @@ function onlineApplySnapshot(now){
  });
 }
 function onlineEnterFight(snapshot){
- onlineMatch.joining=false;onlineMatch.active=true;onlineMatch.lastSeq=0;onlineSnapshotPrev=null;onlineSnapshotCurrent=null;
+ cpuMode=false;onlineMatch.joining=false;onlineMatch.active=true;onlineMatch.lastSeq=0;onlineSnapshotPrev=null;onlineSnapshotCurrent=null;
  if(state!=='fight')start();
  onlineReceiveSnapshot(snapshot);onlineStartInputLoop();onlineSetStatus('Online verbunden · Positionen werden synchronisiert.','success');
 }
