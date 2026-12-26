@@ -561,7 +561,7 @@ export function createSnapshot(state) {
     type: 'game_snapshot', matchId: state.matchId, seq: state.tick, tick: state.tick,
     serverTime: state.updatedAt, status: state.status, mode: state.mode, level: state.level,
     players: Object.values(state.players).map(p => ({
-      playerId: p.playerId, character: p.character, entityId: p.entityId,
+      playerId: p.playerId, character: p.character, entityId: p.entityId, inputSeq: p.lastInputSeq,
       x: p.x, y: p.y, vx: p.vx, vy: p.vy, hp: p.hp, maxHp: p.maxHp,
       facing: p.facing, grounded: p.grounded, connected: p.connected,
       attack: p.attack, stun: p.stun, specialCooldown: p.specialCooldown, baguetteReady: p.baguetteReady, mbappeTimer: p.mbappeTimer
