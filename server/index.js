@@ -124,6 +124,12 @@ async function joinLobby(req, res, lobbyId, viaInviteCode = false) {
   } catch (e) { res.status(500).json({ error: 'LOBBY_JOIN_FAILED', detail: e.message }); }
 }
 app.post('/api/lobbies/:id/ready', auth, async (req, res) => {
+  const { data: lobby, error: lobbyError } = await admin.from('lobbies').select('status').eq('id', req.params.id).maybeSingle();
+  if (lobbyError || !lobby) return res.status(404).json({ error: 'LOBBY_NOT_FOUND' });
+  if (lobby.status !== 'waiting') return res.status(409).json({ error: 'LOBBY_NOT_WAITING' });
+  const { data: member, error: memberError } = await admin.from('lobby_members').select('profile_id').eq('lobby_id', req.params.id).eq('profile_id', req.user.id).maybeSingle();
+  if (memberError) return res.status(500).json({ error: 'LOBBY_MEMBER_CHECK_FAILED' });
+  if (!member) return res.status(403).json({ error: 'NOT_IN_LOBBY' });
   const { error } = await admin.from('lobby_members').update({ ready: req.body?.ready === true })
     .eq('lobby_id', req.params.id).eq('profile_id', req.user.id);
   if (error) return res.status(500).json({ error: 'READY_UPDATE_FAILED' });
@@ -147,6 +153,12 @@ app.post('/api/lobbies/:id/start', auth, async (req, res) => {
   res.json({ ok: true, lobby: await getLobby(lobby.id) });
 });
 app.post('/api/lobbies/:id/character', auth, async (req, res) => {
+  const { data: lobby, error: lobbyError } = await admin.from('lobbies').select('status').eq('id', req.params.id).maybeSingle();
+  if (lobbyError || !lobby) return res.status(404).json({ error: 'LOBBY_NOT_FOUND' });
+  if (lobby.status !== 'waiting') return res.status(409).json({ error: 'LOBBY_NOT_WAITING' });
+  const { data: member, error: memberError } = await admin.from('lobby_members').select('profile_id').eq('lobby_id', req.params.id).eq('profile_id', req.user.id).maybeSingle();
+  if (memberError) return res.status(500).json({ error: 'LOBBY_MEMBER_CHECK_FAILED' });
+  if (!member) return res.status(403).json({ error: 'NOT_IN_LOBBY' });
   const { error } = await admin.from('lobby_members').update({ character: safeCharacter(req.body?.character), ready: false }).eq('lobby_id', req.params.id).eq('profile_id', req.user.id);
   if (error) return res.status(500).json({ error: 'CHARACTER_UPDATE_FAILED' });
   await publishLobby(req.params.id);
