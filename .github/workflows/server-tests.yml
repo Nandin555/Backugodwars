@@ -11,6 +11,7 @@ on:
       - ".github/workflows/server-tests.yml"
   pull_request:
     paths:
+      - "server/index.js"
       - "server/game-core.js"
       - "server/game-core.test.js"
       - "server/package.json"
