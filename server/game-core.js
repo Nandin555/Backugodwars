@@ -60,7 +60,9 @@ export function createGameState({ matchId, mode = 'duel', seed = 1, members = []
     matchId, mode, seed: Number.isFinite(Number(seed)) ? Number(seed) : 1,
     status: 'running', createdAt: now, updatedAt: now, tick: 0,
     players, enemies, events: [], level: cooperative ? 1 : 0,
-    nextEventId: 1, lastCombatEvents: [], projectiles: [], areaEffects: [], clones: []
+    nextEventId: 1, lastCombatEvents: [], projectiles: [], areaEffects: [], clones: [],
+    hearts: [], heartSpawnTimer: 300 + (Math.abs(Number.isFinite(Number(seed)) ? Number(seed) : 1) % 240),
+    rngState: ((Number.isFinite(Number(seed)) ? Number(seed) : 1) >>> 0) || 1
   };
 }
 
@@ -186,10 +188,10 @@ function activateSpecial(state, fighter) {
     const dir = fighter.facing || 1;
     state.projectiles.push({
       id: randomUUID(), ownerId: fighter.playerId, character: kind, type: ability.type,
-      x: fighter.x + dir * 25, y: kind === 'lorenzo' ? 130 : 105,
+      x: fighter.x + dir * 25, y: kind === 'lorenzo' ? 130 : kind === 'goonmil' ? 48 : 105,
       vx: dir * ability.vx, vy: -ability.vy, age: 0, duration: ability.type === 'mischa' ? Math.max(18, Math.hypot((state.enemies[0]?.x ?? fighter.x)-fighter.x, 75)/7.5) : (ability.duration || 150),
       damage: ability.damage || 0, radius: ability.radius || 0, hit: false,
-      startX: fighter.x + dir * 25, startY: fighter.y - 105,
+      startX: fighter.x + dir * 25, startY: kind === 'goonmil' ? 48 : 105,
       targetX: state.mode === 'teams' ? (state.enemies[0]?.x ?? fighter.x) : (Object.values(state.players).find(p => p.playerId !== fighter.playerId)?.x ?? fighter.x),
       targetY: 0
     });
@@ -241,7 +243,7 @@ function stepProjectiles(state, dt) {
       if (progress < 1) keep.push(p);
       continue;
     }
-    p.vy -= (p.type === 'formula' ? .015 : .12) * dt * 60;
+    p.vy -= (p.type === 'formula' ? .015 : (p.type === 'fruit' || p.type === 'cheese' ? .12 : .34)) * dt * 60;
     p.x += p.vx * dt * 60; p.y += p.vy * dt * 60;
     if (!p.exploded && (p.y <= 0 || Math.abs((state.enemies[0]?.x ?? p.targetX)-p.x)<30)) {
       p.exploded = true; p.life = 48;
@@ -260,7 +262,8 @@ function stepProjectiles(state, dt) {
       a.tick -= 60;
       const boss = state.enemies[0];
       if (boss && boss.hp>0 && Math.abs(boss.x-a.x)<a.radius) applyDirectDamage(state, {playerId:a.ownerId,facing:1}, boss, a.damage, 0, 'milk_puddle');
-      for (const p of players) if (p.hp>0 && Math.abs(p.x-a.x)<a.radius) p.hp=Math.min(p.maxHp,p.hp+a.healing);
+      const healingTargets = state.mode === 'teams' ? players : players.filter(p => p.playerId === a.ownerId);
+      for (const p of healingTargets) if (p.hp>0 && Math.abs(p.x-a.x)<a.radius) p.hp=Math.min(p.maxHp,p.hp+a.healing);
       emit(state, 'area_effect_updated', { effectId:a.id, life:a.life });
     }
   }
@@ -268,6 +271,36 @@ function stepProjectiles(state, dt) {
   state.clones = state.clones.filter(c => { c.life -= dt*60; return c.life>0 && c.hp>0; });
 }
 
+function randomUnit(state) {
+  let x = state.rngState >>> 0;
+  x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+  state.rngState = x >>> 0;
+  return state.rngState / 4294967296;
+}
+function stepHearts(state, frames) {
+  if (!state.hearts.length) {
+    state.heartSpawnTimer -= frames;
+    if (state.heartSpawnTimer <= 0) {
+      state.hearts.push({ id: randomUUID(), x: 70 + randomUnit(state) * 1060, y: 48, phase: randomUnit(state) * Math.PI * 2 });
+    }
+  }
+  if (!state.hearts.length) return;
+  const remaining = [];
+  for (const heart of state.hearts) {
+    let collected = false;
+    for (const player of Object.values(state.players)) {
+      if (player.hp <= 0 || Math.abs(player.x - heart.x) >= 48 || Math.abs(player.y - heart.y) >= 75) continue;
+      const before = player.hp;
+      player.hp = Math.min(player.maxHp, player.hp + Math.ceil(player.maxHp / 3));
+      emit(state, 'heart_collected', { heartId: heart.id, playerId: player.playerId, healing: player.hp - before, hp: player.hp });
+      state.heartSpawnTimer = 360 + randomUnit(state) * 420;
+      collected = true;
+      break;
+    }
+    if (!collected) remaining.push(heart);
+  }
+  state.hearts = remaining;
+}
 function advanceCampaign(state) {
   if (state.mode !== 'teams' || !state.enemies.length || state.enemies[0].hp > 0) return;
   const previous = state.enemies[0];
@@ -459,6 +492,7 @@ export function stepGameState(state, dt = 1 / TICK_RATE, now = Date.now()) {
     }
   }
   stepProjectiles(state, dt);
+  stepHearts(state, frames);
   for (const enemy of state.enemies) {
     enemy.cooldown = Math.max(0, enemy.cooldown - frames);
     enemy.specialCooldown = Math.max(0, (enemy.specialCooldown || 0) - frames);
@@ -496,7 +530,8 @@ export function createSnapshot(state) {
       hp: e.hp, maxHp: e.maxHp, facing: e.facing, attack: e.attack,
       phase: e.phase, stun: e.stun, targetId: e.targetId, hagridPhase: e.hagridPhase, hagridTimer: e.hagridTimer, hagridDir: e.hagridDir, cooldown: e.cooldown, specialCooldown: e.specialCooldown, aiState: e.aiState
     })),
-    projectiles: state.projectiles, areaEffects: state.areaEffects, clones: state.clones, events: state.lastCombatEvents
+    projectiles: state.projectiles, areaEffects: state.areaEffects, clones: state.clones,
+    hearts: state.hearts, events: state.lastCombatEvents
   };
 }
 
