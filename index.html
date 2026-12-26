@@ -833,7 +833,7 @@ function onlineApplySnapshot(now){
  const alpha=previous?Math.max(0,Math.min(1,(now-current.receivedAt)/100)):1;
  const players=current.data.players||[],prior=previous?.data?.players||[];
  const interpolate=(p,field)=>{const old=prior.find(x=>x.playerId===p.playerId);return old?old[field]+(p[field]-old[field])*alpha:p[field];};
- const syncAttack=(f,p)=>{if(p.attack){f.attackType=p.attack.type==='box'?'j':p.attack.type==='kick'?'k':'l';f.attackMax=p.attack.duration;f.attack=Math.max(0,p.attack.duration-p.attack.frame);f.didHit=!!p.attack.hit;}else{f.attack=0;f.attackType='';f.attackMax=0;f.didHit=false;}f.stun=p.stun||0;};
+ const syncAttack=(f,p)=>{if(p.attack){f.attackType=p.attack.type==='box'?'j':p.attack.type==='jump_kick'?'q':p.attack.type==='kick'?'k':'l';f.attackMax=p.attack.duration;f.attack=Math.max(0,p.attack.duration-p.attack.frame);f.didHit=!!p.attack.hit;}else{f.attack=0;f.attackType='';f.attackMax=0;f.didHit=false;}f.stun=p.stun||0;};
  const local=players.find(p=>p.playerId===oss?.user?.id);
  if(local){hero.playerId=local.playerId;hero.x=24+(interpolate(local,'x')/1200)*(W-48);hero.y=ground-interpolate(local,'y')*.8;hero.vy=-interpolate(local,'vy')*.8;hero.dir=local.facing||hero.dir;hero.kind=local.character||hero.kind;hero.hp=local.hp;hero.max=local.maxHp||hero.max;syncAttack(hero,local);hero.specialCooldown=local.specialCooldown||0;}
  const remotes=players.filter(p=>p.playerId!==oss?.user?.id);const primaryRemote=remotes.shift();if(primaryRemote){ally.playerId=primaryRemote.playerId;ally.kind=primaryRemote.character||ally.kind;ally.team='remote';ally.x=24+(interpolate(primaryRemote,'x')/1200)*(W-48);ally.y=ground-interpolate(primaryRemote,'y')*.8;ally.vy=-interpolate(primaryRemote,'vy')*.8;ally.dir=primaryRemote.facing||ally.dir;ally.hp=primaryRemote.hp;ally.max=primaryRemote.maxHp||ally.max;syncAttack(ally,primaryRemote);}else if(ally.team==='remote'){ally.team='team';ally.hp=0;}onlineRemoteFighters=remotes.map(p=>{
@@ -848,7 +848,7 @@ function onlineApplySnapshot(now){
  if(current.data.status==='finished'&&state==='fight'){$('message').textContent='MATCH BEENDET';}
 }
 function onlineEnterFight(snapshot){
- cpuMode=false;onlineMatch.joining=false;onlineMatch.active=true;onlineMatch.lastSeq=0;onlineMatch.lastEventId=0;onlineSnapshotPrev=null;onlineSnapshotCurrent=null;
+ cpuMode=false;onlineMatch.joining=false;onlineMatch.active=true;onlineMatch.lastSeq=0;onlineMatch.lastEventId=Math.max(0,...(snapshot?.events||[]).map(e=>Number(e.id)||0));onlineSnapshotPrev=null;onlineSnapshotCurrent=null;
  if(state!=='fight')start();
  onlineReceiveSnapshot(snapshot);onlineStartInputLoop();onlineSetStatus('Online verbunden · Positionen werden synchronisiert.','success');
 }
