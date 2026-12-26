@@ -50,10 +50,10 @@ async function getLobby(lobbyId) {
   if (error) throw error;
   return data;
 }
-async function publishLobby(lobbyId, type = 'lobby_update') {
+async function publishLobby(lobbyId, type = 'lobby_update', extra = {}) {
   const lobby = await getLobby(lobbyId);
   if (!lobby) return;
-  const message = JSON.stringify({ type, lobby });
+  const message = JSON.stringify({ type, lobby, ...extra });
   for (const client of wss.clients) {
     if (client.readyState === WebSocket.OPEN && client.lobbyId === lobbyId) client.send(message);
   }
@@ -109,48 +109,54 @@ app.post('/api/lobbies/join-by-code', auth, async (req, res) => {
 app.post('/api/lobbies/:id/join', auth, async (req, res) => joinLobby(req, res, req.params.id));
 async function joinLobby(req, res, lobbyId, viaInviteCode = false) {
   try {
-    const { data: lobby } = await admin.from('lobbies').select('*').eq('id', lobbyId).maybeSingle();
-    if (!lobby || lobby.status !== 'waiting' || (!lobby.is_public && !viaInviteCode)) return res.status(404).json({ error: 'LOBBY_NOT_JOINABLE' });
-    const { data: members } = await admin.from('lobby_members').select('profile_id').eq('lobby_id', lobbyId);
-    if ((members || []).length >= (lobby.mode === 'teams' ? 4 : 2) && !(members || []).some(m => m.profile_id === req.user.id))
-      return res.status(409).json({ error: 'LOBBY_FULL' });
-    const { error } = await admin.from('lobby_members').upsert({
-      lobby_id: lobbyId, profile_id: req.user.id, character: safeCharacter(req.body?.character), ready: false
-    }, { onConflict: 'lobby_id,profile_id' });
-    if (error) throw error;
+    const { data: lobby, error: lobbyError } = await admin.from('lobbies').select('*').eq('id', lobbyId).maybeSingle();
+    if (lobbyError || !lobby || lobby.status !== 'waiting' || (!lobby.is_public && !viaInviteCode))
+      return res.status(404).json({ error: 'LOBBY_NOT_JOINABLE' });
+    const { error } = await admin.rpc('join_lobby_member', {
+      p_lobby_id: lobbyId, p_user_id: req.user.id, p_character: safeCharacter(req.body?.character)
+    });
+    if (error) {
+      const code = String(error.message || '');
+      if (code.includes('LOBBY_FULL')) return res.status(409).json({ error: 'LOBBY_FULL' });
+      if (code.includes('LOBBY_NOT_JOINABLE')) return res.status(409).json({ error: 'LOBBY_NOT_JOINABLE' });
+      throw error;
+    }
     const result = await getLobby(lobbyId);
     await publishLobby(lobbyId);
     res.json({ lobby: result });
   } catch (e) { res.status(500).json({ error: 'LOBBY_JOIN_FAILED', detail: e.message }); }
 }
 app.post('/api/lobbies/:id/ready', auth, async (req, res) => {
-  const { data: lobby, error: lobbyError } = await admin.from('lobbies').select('status').eq('id', req.params.id).maybeSingle();
-  if (lobbyError || !lobby) return res.status(404).json({ error: 'LOBBY_NOT_FOUND' });
-  if (lobby.status !== 'waiting') return res.status(409).json({ error: 'LOBBY_NOT_WAITING' });
-  const { data: member, error: memberError } = await admin.from('lobby_members').select('profile_id').eq('lobby_id', req.params.id).eq('profile_id', req.user.id).maybeSingle();
-  if (memberError) return res.status(500).json({ error: 'LOBBY_MEMBER_CHECK_FAILED' });
-  if (!member) return res.status(403).json({ error: 'NOT_IN_LOBBY' });
-  const { error } = await admin.from('lobby_members').update({ ready: req.body?.ready === true })
-    .eq('lobby_id', req.params.id).eq('profile_id', req.user.id);
-  if (error) return res.status(500).json({ error: 'READY_UPDATE_FAILED' });
+  const { error } = await admin.rpc('set_lobby_ready', {
+    p_lobby_id: req.params.id, p_user_id: req.user.id, p_ready: req.body?.ready === true
+  });
+  if (error) {
+    const code = String(error.message || '');
+    if (code.includes('LOBBY_NOT_FOUND')) return res.status(404).json({ error: 'LOBBY_NOT_FOUND' });
+    if (code.includes('LOBBY_NOT_WAITING')) return res.status(409).json({ error: 'LOBBY_NOT_WAITING' });
+    if (code.includes('NOT_IN_LOBBY')) return res.status(403).json({ error: 'NOT_IN_LOBBY' });
+    return res.status(500).json({ error: 'READY_UPDATE_FAILED' });
+  }
+  const lobby = await getLobby(req.params.id);
   await publishLobby(req.params.id);
-  res.json({ ok: true });
+  res.json({ ok: true, lobby });
 });
 app.post('/api/lobbies/:id/start', auth, async (req, res) => {
-  const { data: lobby, error: le } = await admin.from('lobbies').select('*').eq('id', req.params.id).maybeSingle();
-  if (le || !lobby) return res.status(404).json({ error: 'LOBBY_NOT_FOUND' });
-  if (lobby.host_id !== req.user.id) return res.status(403).json({ error: 'HOST_ONLY' });
-  if (lobby.status !== 'waiting') return res.status(409).json({ error: 'LOBBY_NOT_WAITING' });
-  const { data: members, error: me } = await admin.from('lobby_members').select('profile_id,ready').eq('lobby_id', lobby.id);
-  if (me) return res.status(500).json({ error: 'LOBBY_MEMBERS_LOAD_FAILED' });
-  const count = (members || []).length;
-  if (lobby.mode === 'duel' && count !== 2) return res.status(409).json({ error: 'DUEL_NEEDS_TWO_PLAYERS' });
-  if (lobby.mode === 'teams' && (count < 2 || count > 4)) return res.status(409).json({ error: 'COOP_NEEDS_TWO_TO_FOUR_PLAYERS' });
-  if (!(members || []).every(x => x.ready)) return res.status(409).json({ error: 'ALL_PLAYERS_MUST_BE_READY' });
-  const { data: updated, error } = await admin.from('lobbies').update({ status: 'playing' }).eq('id', lobby.id).eq('status', 'waiting').select('*').maybeSingle();
-  if (error || !updated) return res.status(409).json({ error: 'LOBBY_START_CONFLICT' });
-  await publishLobby(lobby.id);
-  res.json({ ok: true, lobby: await getLobby(lobby.id) });
+  const { data, error } = await admin.rpc('start_lobby_match', {
+    p_lobby_id: req.params.id, p_user_id: req.user.id
+  });
+  if (error) {
+    const code = String(error.message || '');
+    if (code.includes('LOBBY_NOT_FOUND')) return res.status(404).json({ error: 'LOBBY_NOT_FOUND' });
+    if (code.includes('HOST_ONLY')) return res.status(403).json({ error: 'HOST_ONLY' });
+    if (code.includes('LOBBY_NOT_WAITING')) return res.status(409).json({ error: 'LOBBY_NOT_WAITING' });
+    if (code.includes('DUEL_NEEDS_TWO_PLAYERS')) return res.status(409).json({ error: 'DUEL_NEEDS_TWO_PLAYERS' });
+    if (code.includes('COOP_NEEDS_TWO_TO_FOUR_PLAYERS')) return res.status(409).json({ error: 'COOP_NEEDS_TWO_TO_FOUR_PLAYERS' });
+    if (code.includes('ALL_PLAYERS_MUST_BE_READY')) return res.status(409).json({ error: 'ALL_PLAYERS_MUST_BE_READY' });
+    return res.status(500).json({ error: 'LOBBY_START_FAILED' });
+  }
+  await publishLobby(req.params.id, 'match_started', { match: data.match });
+  res.json({ ok: true, lobby: await getLobby(req.params.id), match: data.match });
 });
 app.post('/api/lobbies/:id/character', auth, async (req, res) => {
   const { data: lobby, error: lobbyError } = await admin.from('lobbies').select('status').eq('id', req.params.id).maybeSingle();
