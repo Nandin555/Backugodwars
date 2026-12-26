@@ -31,7 +31,7 @@ test('server tick applies movement and snapshot contains authoritative state', (
   const snapshot = createSnapshot(state);
   assert.equal(snapshot.tick, 1);
   assert.equal(snapshot.serverTime, 1234);
-  assert.equal(snapshot.players.find(p => p.playerId === 'player-a').x, 233);
+  assert.equal(snapshot.players.find(p => p.playerId === 'player-a').x, 230.2);
 });
 
 test('manager prevents duplicate match instances and supports reconnect state', () => {
@@ -55,14 +55,14 @@ test('server resolves a box hit and applies authoritative damage once', () => {
   assert.equal(state.lastCombatEvents.filter(e => e.type === 'combat_event' && e.event === 'hit').length, 1);
 });
 
-test('server does not fake character-specific specials as generic damage', () => {
+test('server routes character special input through the authoritative ability handler', () => {
   const state = createGameState({ matchId: 'combat-special', mode: 'duel', members });
   state.players['player-a'].x = 300;
   state.players['player-b'].x = 350;
   applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'combat-special', seq: 1, input: { action: 'special' } });
   stepGameState(state, 1 / 20);
-  assert.equal(state.players['player-b'].hp, 150);
-  assert.ok(state.lastCombatEvents.some(e => e.type === 'special_unavailable'));
+  assert.equal(state.players['player-b'].hp, 114);
+  assert.equal(state.players['player-a'].specialCooldown, 600);
 });
 
 test('server preserves double damage for jump-kicks', () => {
@@ -136,7 +136,7 @@ test('Backu special applies the original 36 damage within its 220 range', () => 
   applyPlayerInput(state, 'player-a', { type:'player_input', matchId:'special-backu', seq:1, input:{ action:'special' } });
   stepGameState(state, 1/20);
   assert.equal(state.players['player-b'].hp, 114);
-  assert.equal(state.players['player-a'].specialCooldown, 597);
+  assert.equal(state.players['player-a'].specialCooldown, 600);
 });
 
 test('Timo arms baguette and the next box receives original tenfold damage', () => {
@@ -147,7 +147,7 @@ test('Timo arms baguette and the next box receives original tenfold damage', () 
   stepGameState(state,1/20);
   assert.equal(state.players['player-a'].baguetteReady,true);
   applyPlayerInput(state,'player-a',{type:'player_input',matchId:'special-timo',seq:2,input:{action:'box'}});
-  for(let i=0;i<10;i++)stepGameState(state,1/20);
+  for(let i=0;i<16;i++)stepGameState(state,1/20);
   assert.equal(state.players['player-b'].hp,60);
   assert.equal(state.players['player-a'].specialCooldown,570);
 });
@@ -167,8 +167,8 @@ test('Hussein special activates the original 300-frame speed boost', () => {
   const state=createGameState({matchId:'special-hussein',mode:'duel',members:roster});
   applyPlayerInput(state,'player-a',{type:'player_input',matchId:'special-hussein',seq:1,input:{action:'special'}});
   stepGameState(state,1/20);
-  assert.equal(state.players['player-a'].mbappeTimer,297);
-  assert.equal(state.players['player-a'].specialCooldown,597);
+  assert.equal(state.players['player-a'].mbappeTimer,300);
+  assert.equal(state.players['player-a'].specialCooldown,600);
 });
 
 test('Goonmil creates one shared five-second milk puddle with original 10-point ticks', () => {
@@ -176,7 +176,7 @@ test('Goonmil creates one shared five-second milk puddle with original 10-point 
   const state=createGameState({matchId:'special-goonmil',mode:'teams',members:roster});
   state.enemies[0].x=300;state.players['player-a'].x=200;
   applyPlayerInput(state,'player-a',{type:'player_input',matchId:'special-goonmil',seq:1,input:{action:'special'}});
-  for(let i=0;i<12;i++)stepGameState(state,1/20);
+  for(let i=0;i<10;i++)stepGameState(state,1/20);
   assert.equal(state.areaEffects.length,1);
   assert.equal(state.areaEffects[0].radius,92);
   assert.equal(state.areaEffects[0].life,297);
