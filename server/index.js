@@ -4,7 +4,7 @@ import cors from 'cors';
 import { createClient } from '@supabase/supabase-js';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer } from 'node:http';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 const required = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'];
 for (const key of required) if (!process.env[key]) throw new Error(`Missing environment variable: ${key}`);
@@ -32,7 +32,7 @@ async function auth(req, res, next) {
   next();
 }
 function safeUsername(value, fallback) {
-  const clean = String(value || '').trim().replace(/[^a-zA-Z0-9_ -]/g, '').slice(0, 18);
+  const clean = String(value || '').trim().replace(/[^a-zA-Z0-9_ ]/g, '').slice(0, 18);
   return clean.length >= 3 ? clean : fallback;
 }
 async function ensureProfile(user) {
@@ -58,9 +58,16 @@ async function publishLobby(lobbyId, type = 'lobby_update') {
     if (client.readyState === WebSocket.OPEN && client.lobbyId === lobbyId) client.send(message);
   }
 }
+app.get('/api/username-available', async (req, res) => {
+  const name = String(req.query.name || '').trim();
+  if (!/^[a-zA-Z0-9_ ]{3,18}$/.test(name)) return res.status(400).json({ available: false, error: 'INVALID_USERNAME' });
+  const { data, error } = await admin.from('profiles').select('id').ilike('username', name).limit(1);
+  if (error) return res.status(500).json({ available: false, error: 'USERNAME_CHECK_FAILED' });
+  res.json({ available: !data?.length });
+});
 app.get('/api/me', auth, async (req, res) => {
   try { res.json({ profile: await ensureProfile(req.user) }); }
-  catch (e) { res.status(500).json({ error: 'PROFILE_LOAD_FAILED', detail: e.message }); }
+  catch (e) { res.status(e.code === 'USERNAME_TAKEN' ? 409 : 500).json({ error: e.code === 'USERNAME_TAKEN' ? 'USERNAME_TAKEN' : 'PROFILE_LOAD_FAILED' }); }
 });
 app.get('/api/lobbies', auth, async (_req, res) => {
   const { data, error } = await admin.from('lobbies')
@@ -119,6 +126,39 @@ app.post('/api/lobbies/:id/ready', auth, async (req, res) => {
   const { error } = await admin.from('lobby_members').update({ ready: req.body?.ready === true })
     .eq('lobby_id', req.params.id).eq('profile_id', req.user.id);
   if (error) return res.status(500).json({ error: 'READY_UPDATE_FAILED' });
+  await publishLobby(req.params.id);
+  res.json({ ok: true });
+});
+app.post('/api/lobbies/:id/start', auth, async (req, res) => {
+  const { data: lobby, error: le } = await admin.from('lobbies').select('*').eq('id', req.params.id).maybeSingle();
+  if (le || !lobby) return res.status(404).json({ error: 'LOBBY_NOT_FOUND' });
+  if (lobby.host_id !== req.user.id) return res.status(403).json({ error: 'HOST_ONLY' });
+  if (lobby.status !== 'waiting') return res.status(409).json({ error: 'LOBBY_NOT_WAITING' });
+  const { data: members, error: me } = await admin.from('lobby_members').select('profile_id,ready').eq('lobby_id', lobby.id);
+  if (me) return res.status(500).json({ error: 'LOBBY_MEMBERS_LOAD_FAILED' });
+  const count = (members || []).length;
+  if (lobby.mode === 'duel' && count !== 2) return res.status(409).json({ error: 'DUEL_NEEDS_TWO_PLAYERS' });
+  if (lobby.mode === 'teams' && (count < 2 || count > 4)) return res.status(409).json({ error: 'COOP_NEEDS_TWO_TO_FOUR_PLAYERS' });
+  if (!(members || []).every(x => x.ready)) return res.status(409).json({ error: 'ALL_PLAYERS_MUST_BE_READY' });
+  const { data: updated, error } = await admin.from('lobbies').update({ status: 'playing' }).eq('id', lobby.id).eq('status', 'waiting').select('*').maybeSingle();
+  if (error || !updated) return res.status(409).json({ error: 'LOBBY_START_CONFLICT' });
+  await publishLobby(lobby.id, 'match_started');
+  res.json({ ok: true, lobby: await getLobby(lobby.id) });
+});
+app.post('/api/lobbies/:id/character', auth, async (req, res) => {
+  const { error } = await admin.from('lobby_members').update({ character: safeCharacter(req.body?.character), ready: false }).eq('lobby_id', req.params.id).eq('profile_id', req.user.id);
+  if (error) return res.status(500).json({ error: 'CHARACTER_UPDATE_FAILED' });
+  await publishLobby(req.params.id);
+  res.json({ ok: true, lobby: await getLobby(req.params.id) });
+});
+app.post('/api/lobbies/:id/kick', auth, async (req, res) => {
+  const target = String(req.body?.userId || '');
+  const { data: lobby } = await admin.from('lobbies').select('host_id').eq('id', req.params.id).maybeSingle();
+  if (!lobby) return res.status(404).json({ error: 'LOBBY_NOT_FOUND' });
+  if (lobby.host_id !== req.user.id) return res.status(403).json({ error: 'HOST_ONLY' });
+  if (target === req.user.id) return res.status(400).json({ error: 'CANNOT_KICK_HOST' });
+  const { error } = await admin.from('lobby_members').delete().eq('lobby_id', req.params.id).eq('profile_id', target);
+  if (error) return res.status(500).json({ error: 'KICK_FAILED' });
   await publishLobby(req.params.id);
   res.json({ ok: true });
 });
@@ -192,6 +232,46 @@ app.delete('/api/friends/:userId',auth,async(req,res)=>{
   if(error)return res.status(500).json({error:'FRIEND_REMOVE_FAILED'});
   res.json({ok:true});
 });
+app.post('/api/lobbies/:id/link-invite', auth, async (req, res) => {
+  const { data: lobby } = await admin.from('lobbies').select('id,host_id,status').eq('id', req.params.id).maybeSingle();
+  if (!lobby || lobby.status !== 'waiting') return res.status(404).json({ error: 'LOBBY_NOT_INVITABLE' });
+  if (lobby.host_id !== req.user.id) return res.status(403).json({ error: 'HOST_ONLY' });
+  const token = randomBytes(32).toString('hex');
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const { error } = await admin.from('lobby_link_invites').insert({ lobby_id: lobby.id, created_by: req.user.id, token_hash: tokenHash, expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(), max_uses: 4 });
+  if (error) return res.status(500).json({ error: 'LINK_INVITE_CREATE_FAILED' });
+  res.status(201).json({ token, expiresInSeconds: 86400 });
+});
+app.post('/api/invite-links/redeem', auth, async (req, res) => {
+  const token = String(req.body?.token || '');
+  if (!/^[a-f0-9]{64}$/i.test(token)) return res.status(400).json({ error: 'INVALID_INVITE_LINK' });
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const { data: invite, error } = await admin.from('lobby_link_invites').select('*').eq('token_hash', tokenHash).maybeSingle();
+  if (error || !invite || invite.revoked_at || new Date(invite.expires_at).getTime() <= Date.now() || invite.uses >= invite.max_uses) return res.status(404).json({ error: 'INVITE_LINK_EXPIRED_OR_INVALID' });
+  const { data: lobby } = await admin.from('lobbies').select('*').eq('id', invite.lobby_id).maybeSingle();
+  if (!lobby || lobby.status !== 'waiting') return res.status(404).json({ error: 'LOBBY_NOT_JOINABLE' });
+  const { data: members } = await admin.from('lobby_members').select('profile_id').eq('lobby_id', lobby.id);
+  if ((members || []).length >= (lobby.mode === 'teams' ? 4 : 2) && !(members || []).some(m => m.profile_id === req.user.id)) return res.status(409).json({ error: 'LOBBY_FULL' });
+  const { data: used, error: useError } = await admin.from('lobby_link_invites').update({ uses: invite.uses + 1 }).eq('id', invite.id).eq('uses', invite.uses).select('id').maybeSingle();
+  if (useError || !used) return res.status(409).json({ error: 'INVITE_LINK_ALREADY_USED' });
+  const { error: joinError } = await admin.from('lobby_members').upsert({ lobby_id: lobby.id, profile_id: req.user.id, character: safeCharacter(req.body?.character), ready: false }, { onConflict: 'lobby_id,profile_id' });
+  if (joinError) return res.status(500).json({ error: 'LOBBY_JOIN_FAILED' });
+  await publishLobby(lobby.id);
+  res.json({ lobby: await getLobby(lobby.id) });
+});
+app.post('/api/invites/:id/accept', auth, async (req, res) => {
+  const { data: invite } = await admin.from('lobby_invites').select('*').eq('id', req.params.id).eq('invitee_id', req.user.id).eq('status', 'pending').maybeSingle();
+  if (!invite || new Date(invite.expires_at).getTime() <= Date.now()) return res.status(404).json({ error: 'INVITE_EXPIRED_OR_NOT_FOUND' });
+  const { data: lobby } = await admin.from('lobbies').select('*').eq('id', invite.lobby_id).maybeSingle();
+  if (!lobby || lobby.status !== 'waiting') return res.status(404).json({ error: 'LOBBY_NOT_JOINABLE' });
+  const { data: members } = await admin.from('lobby_members').select('profile_id').eq('lobby_id', lobby.id);
+  if ((members || []).length >= (lobby.mode === 'teams' ? 4 : 2) && !(members || []).some(m => m.profile_id === req.user.id)) return res.status(409).json({ error: 'LOBBY_FULL' });
+  const { error } = await admin.from('lobby_members').upsert({ lobby_id: lobby.id, profile_id: req.user.id, character: safeCharacter(req.body?.character), ready: false }, { onConflict: 'lobby_id,profile_id' });
+  if (error) return res.status(500).json({ error: 'LOBBY_JOIN_FAILED' });
+  await admin.from('lobby_invites').update({ status: 'accepted' }).eq('id', invite.id).eq('status', 'pending');
+  await publishLobby(lobby.id);
+  res.json({ lobby: await getLobby(lobby.id) });
+});
 app.post('/api/friends/invite',auth,async(req,res)=>{
   const lobbyId=String(req.body?.lobbyId||''),invitee=String(req.body?.userId||'');
   const {data:member}=await admin.from('lobby_members').select('profile_id').eq('lobby_id',lobbyId).eq('profile_id',req.user.id).maybeSingle();
@@ -199,12 +279,12 @@ app.post('/api/friends/invite',auth,async(req,res)=>{
   const [lo,hi]=orderedPair(req.user.id,invitee);
   const {data:friend}=await admin.from('friendships').select('user_low').eq('user_low',lo).eq('user_high',hi).maybeSingle();
   if(!friend)return res.status(403).json({error:'NOT_FRIENDS'});
-  const {data,error}=await admin.from('lobby_invites').insert({lobby_id:lobbyId,inviter_id:req.user.id,invitee_id:invitee}).select('id').single();
+  const {data,error}=await admin.from('lobby_invites').insert({lobby_id:lobbyId,inviter_id:req.user.id,invitee_id:invitee,expires_at:new Date(Date.now()+10*60*1000).toISOString()}).select('id').single();
   if(error)return res.status(500).json({error:'INVITE_FAILED'});
   res.status(201).json({ok:true,id:data.id});
 });
 app.get('/api/invites',auth,async(req,res)=>{
- const {data,error}=await admin.from('lobby_invites').select('id,lobby_id,inviter_id,created_at,lobbies(invite_code,mode,status)').eq('invitee_id',req.user.id).eq('status','pending').order('created_at',{ascending:false}).limit(30);
+ const {data,error}=await admin.from('lobby_invites').select('id,lobby_id,inviter_id,created_at,lobbies(invite_code,mode,status)').eq('invitee_id',req.user.id).eq('status','pending').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(30);
  if(error)return res.status(500).json({error:'INVITES_LOAD_FAILED'});
  const ids=(data||[]).map(x=>x.inviter_id);let profiles=[];
  if(ids.length){const {data:p,error:pe}=await admin.from('profiles').select('id,username').in('id',ids);if(pe)return res.status(500).json({error:'INVITES_LOAD_FAILED'});profiles=p||[]}
@@ -239,6 +319,7 @@ wss.on('connection', socket => {
         const { data, error } = await authClient.auth.getUser(String(msg.token || ''));
         if (error || !data.user) return socket.close(4401, 'Invalid session');
         socket.userId = data.user.id;
+        await admin.from('player_presence').upsert({ user_id: socket.userId, status: 'online', lobby_id: null, last_seen: new Date().toISOString() }, { onConflict: 'user_id' });
         clearTimeout(authTimeout);
         socket.send(JSON.stringify({ type: 'authenticated', userId: socket.userId }));
         return;
@@ -249,8 +330,10 @@ wss.on('connection', socket => {
           .eq('lobby_id', String(msg.lobbyId)).eq('profile_id', socket.userId).maybeSingle();
         if (!member) return socket.send(JSON.stringify({ type: 'error', error: 'NOT_IN_LOBBY' }));
         socket.lobbyId = String(msg.lobbyId);
+        await admin.from('player_presence').upsert({ user_id: socket.userId, status: 'lobby', lobby_id: socket.lobbyId, last_seen: new Date().toISOString() }, { onConflict: 'user_id' });
         socket.send(JSON.stringify({ type: 'subscribed', lobby: await getLobby(socket.lobbyId) }));
       } else if (msg.type === 'heartbeat') {
+        await admin.from('player_presence').upsert({ user_id: socket.userId, status: socket.lobbyId ? 'lobby' : 'online', lobby_id: socket.lobbyId || null, last_seen: new Date().toISOString() }, { onConflict: 'user_id' });
         socket.send(JSON.stringify({ type: 'heartbeat_ack', at: Date.now() }));
       } else if (msg.type === 'match_input') {
         // Transport only for the prototype. Ranked outcomes are NOT trusted or awarded here.
