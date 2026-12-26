@@ -78,7 +78,7 @@ export function applyPlayerInput(state, userId, message) {
 }
 
 function emit(state, type, data = {}) {
-  state.lastCombatEvents.push({ id: state.nextEventId++, type, tick: state.tick, ...data });
+  state.lastCombatEvents.push({ id: state.nextEventId++, type, tick: state.tick, ...data });\n  if (state.lastCombatEvents.length > 50) state.lastCombatEvents.splice(0, state.lastCombatEvents.length - 50);
 }
 function beginAttack(state, fighter, type, isBoss = false) {
   if (fighter.hp <= 0 || fighter.stun > 0 || fighter.attack || fighter.cooldown > 0) return false;
