@@ -19,7 +19,7 @@ export function createGameState({ matchId, mode = 'duel', seed = 1, members = []
       playerId: id,
       character: String(member.character || 'backu').slice(0, 32),
       entityId: randomUUID(),
-      x: Object.keys(players).length * 120,
+      x: 220 + Object.keys(players).length * 180,
       y: 0,
       vx: 0,
       vy: 0,
@@ -65,8 +65,13 @@ export function stepGameState(state, dt = 1 / TICK_RATE, now = Date.now()) {
   if (state.status !== 'running') return state;
   for (const player of Object.values(state.players)) {
     player.vx = player.input.moveX * 260;
-    player.vy = player.grounded ? 0 : player.vy;
-    player.x = Math.max(0, Math.min(4000, player.x + player.vx * dt));
+    if (player.input.actions.includes('jump') && player.grounded) { player.vy = 650; player.grounded = false; }
+    if (!player.grounded) {
+      player.vy -= 1800 * dt;
+      player.y = Math.max(0, player.y + player.vy * dt);
+      if (player.y === 0) { player.vy = 0; player.grounded = true; }
+    }
+    player.x = Math.max(0, Math.min(1200, player.x + player.vx * dt));
     player.facing = player.input.moveX === 0 ? player.facing : Math.sign(player.input.moveX);
     player.input.actions = [];
   }
