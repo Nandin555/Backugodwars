@@ -51,7 +51,7 @@ export function createGameState({ matchId, mode = 'duel', seed = 1, members = []
   const cooperative = mode === 'teams';
   const firstBoss = cooperative ? BOSS_LEVELS[0] : null;
   const enemies = firstBoss ? [{
-    id: randomUUID(), kind: firstBoss.kind, level: 1, targetId: null, aiDecision: 0, aiState: 'approach', hagridPhase: '', hagridTimer: 0, rollHitTargets: [], hagridSpellTargets: [],
+    id: randomUUID(), kind: firstBoss.kind, level: 1,
     x: 900, y: 0, vx: 0, vy: 0, hp: firstBoss.hp, maxHp: firstBoss.hp,
     facing: -1, attack: null, cooldown: 0, specialCooldown: 0,
     stun: 0, knockback: 0, phase: 1, defeated: false, targetId: null, aiDecision: 0, aiState: 'approach', specialCooldown: 0, hagridPhase: '', hagridTimer: 0, rollHitTargets: [], hagridSpellTargets: []
@@ -463,6 +463,7 @@ export function stepGameState(state, dt = 1 / TICK_RATE, now = Date.now()) {
   stepProjectiles(state, dt);
   for (const enemy of state.enemies) {
     enemy.cooldown = Math.max(0, enemy.cooldown - frames);
+    enemy.specialCooldown = Math.max(0, (enemy.specialCooldown || 0) - frames);
     enemy.stun = Math.max(0, enemy.stun - frames);
     if (enemy.knockback) { enemy.x = clamp(enemy.x + enemy.knockback * frames, 0, 1200); enemy.knockback *= Math.pow(.82, frames); }
     stepBossAI(state, enemy, dt);
