@@ -845,7 +845,7 @@ function drawOnlineEffects(snapshot){
 function updateOnlineExtraHud(remotePlayers){
  const host=$('onlineExtraPlayers');if(!host)return;
  host.replaceChildren();
- for(const p of remotePlayers.slice(1)){
+ for(const p of remotePlayers){
   const line=document.createElement('div');line.className='online-extra-line';
   const label=document.createElement('span');label.className='label';
   label.textContent=(p.character||'PLAYER').toUpperCase()+' · '+(p.connected?'ONLINE':'GETRENNT');
