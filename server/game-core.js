@@ -580,13 +580,48 @@ export class MatchManager {
   getOrCreate(options) {
     const existing = this.matches.get(options.matchId);
     if (existing) return existing;
-    const state = createGameState(options);
+    const members = Array.isArray(options.members) ? options.members : [];
+    const saved = options.initialState;
+    const savedPlayers = saved?.players && typeof saved.players === 'object' ? saved.players : null;
+    const canRestore = Boolean(
+      saved && saved.matchId === options.matchId && saved.mode === options.mode &&
+      saved.status === 'running' && Number.isSafeInteger(saved.tick) && saved.tick >= 0 &&
+      savedPlayers && Object.keys(savedPlayers).length === members.length &&
+      members.every(member => {
+        const id = String(member.profile_id || member.userId || '');
+        return id && savedPlayers[id] && savedPlayers[id].character === String(member.character || 'backu');
+      }) &&
+      Array.isArray(saved.enemies) && Array.isArray(saved.projectiles) &&
+      Array.isArray(saved.areaEffects) && Array.isArray(saved.clones) && Array.isArray(saved.hearts)
+    );
+    const state = canRestore ? saved : createGameState(options);
+    if (canRestore) {
+      state.events = Array.isArray(state.events) ? state.events : [];
+      state.lastCombatEvents = Array.isArray(state.lastCombatEvents) ? state.lastCombatEvents : [];
+      state.updatedAt = Date.now();
+      for (const player of Object.values(state.players)) {
+        player.connected = false;
+        player.input = { moveX: 0, moveY: 0, actions: [] };
+        player.vx = 0;
+      }
+    }
     this.matches.set(options.matchId, state);
-    this.timers.set(options.matchId, setInterval(() => {
+    const timer = setInterval(() => {
+      if (state.status !== 'running') {
+        this.onSnapshot(state);
+        clearInterval(timer);
+        this.timers.delete(options.matchId);
+        return;
+      }
       stepGameState(state, this.tickMs / 1000);
-      if (state.tick % SNAPSHOT_INTERVAL_TICKS === 0) this.onSnapshot(state);
-    }, this.tickMs));
-    this.timers.get(options.matchId).unref?.();
+      if (state.status !== 'running' || state.tick % SNAPSHOT_INTERVAL_TICKS === 0) this.onSnapshot(state);
+      if (state.status !== 'running') {
+        clearInterval(timer);
+        this.timers.delete(options.matchId);
+      }
+    }, this.tickMs);
+    this.timers.set(options.matchId, timer);
+    timer.unref?.();
     return state;
   }
   get(matchId) { return this.matches.get(matchId) || null; }
