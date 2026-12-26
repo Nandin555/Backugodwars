@@ -941,7 +941,7 @@ function oconnect(){
  if(!oss)return;
  if(ows){try{ows.close()}catch{}}
  wsAuthed=false;
- const socket=new WebSocket(oc.apiUrl.replace(/^https:/,'wss:').replace(/^http:/,'ws:').replace(/\\/$/,'')+'/ws');
+ const socket=new WebSocket(oc.apiUrl.replace(/^https:/,'wss:').replace(/^http:/,'ws:').replace(/\/$/,'')+'/ws');
  ows=socket;
  socket.onopen=()=>{
   socket.send(JSON.stringify({type:'auth',token:oss.access_token}));
