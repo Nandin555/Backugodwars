@@ -804,7 +804,7 @@ function showOnlineAuth(){oshowAuth('signup');}
 async function oapi(path,opts={}){if(!oss)throw Error('Bitte zuerst anmelden');const r=await fetch(oc.apiUrl.replace(/\/$/,'')+path,{...opts,headers:{'Content-Type':'application/json','Authorization':'Bearer '+oss.access_token,...(opts.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||('HTTP '+r.status));return d}
 async function oafter(){if(onlineAfterRunning)return;onlineAfterRunning=true;try{const d=await oapi('/api/me');await osyncGameSave();const pendingInvite=localStorage.getItem('arenaInviteToken');if(pendingInvite){try{const joined=await oapi('/api/invite-links/redeem',{method:'POST',body:JSON.stringify({token:pendingInvite,character:chosen})});localStorage.removeItem('arenaInviteToken');history.replaceState({},'',location.pathname+location.hash);orender(joined.lobby);osub(joined.lobby.id);}catch(inviteError){localStorage.removeItem('arenaInviteToken');history.replaceState({},'',location.pathname+location.hash);ostatus('Einladungslink: '+inviteError.message)}}$('onlineAccount').textContent=d.profile.username||oss.user.email||'Spieler';$('onlineAccount').title='Spieler-ID: '+oss.user.id;$('accountProfileInitial').textContent=(d.profile.username||'A').trim().charAt(0).toUpperCase();ostatus('Angemeldet · Spielstand synchronisiert');oshowLobby();await Promise.all([olist(),ofriendsLoad(),orankLoad('global')]);if(!onlineFriendsTimer)onlineFriendsTimer=setInterval(()=>{if(oss)ofriendsLoad().catch(()=>{})},15000);oconnect()}catch(e){onlineAfterRunning=false;ostatus('Online-Synchronisierung fehlgeschlagen: '+e.message)}}
 let wsAuthed=false, lobbyStartBusy=false, lobbySyncBusy=false, lobbySyncTimer=null, pendingLobbySub=null;
-let onlineMatch={active:false,matchId:null,lobbyId:null,joining:false,lastSeq:0},onlineInputSeq=0,onlinePendingAction=null,onlineInputTimer=null,onlineSnapshotPrev=null,onlineSnapshotCurrent=null,onlineRemoteFighters=[];
+let onlineMatch={active:false,matchId:null,lobbyId:null,joining:false,lastSeq:0,lastEventId:0},onlineInputSeq=0,onlinePendingAction=null,onlineInputTimer=null,onlineSnapshotPrev=null,onlineSnapshotCurrent=null,onlineRemoteFighters=[];
 function onlineSetStatus(message,kind='info'){const el=$('onlineStatus');if(el){el.textContent=message;el.classList.remove('is-error','is-success','is-loading');el.classList.add(kind==='error'?'is-error':kind==='success'?'is-success':'is-loading');}}
 function onlineSendInput(){
  if(!onlineMatch.active||!wsAuthed||!ows||ows.readyState!==WebSocket.OPEN||state!=='fight')return;
@@ -819,7 +819,7 @@ function onlineJoinMatch(lobby,reconnect=false){
  if(onlineMatch.matchId&&lobby?.match_id&&onlineMatch.matchId!==lobby.match_id)onlineInputSeq=0;
  if(!lobby||lobby.status!=='playing'||!lobby.match_id||!wsAuthed||!ows||ows.readyState!==WebSocket.OPEN)return;
  if(onlineMatch.matchId===lobby.match_id&&(onlineMatch.active||onlineMatch.joining))return;
- onlineMatch={active:false,matchId:lobby.match_id,lobbyId:lobby.id,joining:true,lastSeq:0};onlineSetStatus('Online-Match wird verbunden…','loading');
+ onlineMatch={active:false,matchId:lobby.match_id,lobbyId:lobby.id,joining:true,lastSeq:0,lastEventId:0};onlineSetStatus('Online-Match wird verbunden…','loading');
  ows.send(JSON.stringify({type:reconnect?'match_reconnect':'match_join',lobbyId:lobby.id,matchId:lobby.match_id}));
 }
 function onlineReceiveSnapshot(snapshot){
@@ -843,10 +843,12 @@ function onlineApplySnapshot(now){
  });
  const enemy=(current.data.enemies||[])[0];
  if(enemy){boss.kind=enemy.kind;boss.x=24+(enemy.x/1200)*(W-48);boss.y=ground-enemy.y*.8;boss.hp=enemy.hp;boss.max=enemy.maxHp;boss.dir=enemy.facing||boss.dir;boss.team='boss';boss.phaseOne=enemy.phase>=2;boss.phaseTwo=enemy.phase>=3;syncAttack(boss,enemy);level=current.data.level||1;}
+ else if(current.data.mode==='duel'){boss.hp=0;}
+ for(const event of (current.data.events||[])){if(!Number.isSafeInteger(event.id)||event.id<=onlineMatch.lastEventId)continue;onlineMatch.lastEventId=event.id;if(event.type==='combat_event'&&event.event==='hit'){const target=[hero,ally,boss,...onlineRemoteFighters].find(f=>f.playerId===event.targetId||f.entityId===event.targetId||f.id===event.targetId);if(target)showDamage(target.x,target.y-78,event.damage);}else if(event.type==='boss_phase'){$('message').textContent=event.phase===3?'BOSS ENRAGED!':'BOSS-PHASE 2!';}else if(event.type==='match_finished'){$('message').textContent=event.result==='win'?'SIEG!':event.result==='loss'?'GAME OVER':'MATCH BEENDET';}}
  if(current.data.status==='finished'&&state==='fight'){$('message').textContent='MATCH BEENDET';}
 }
 function onlineEnterFight(snapshot){
- cpuMode=false;onlineMatch.joining=false;onlineMatch.active=true;onlineMatch.lastSeq=0;onlineSnapshotPrev=null;onlineSnapshotCurrent=null;
+ cpuMode=false;onlineMatch.joining=false;onlineMatch.active=true;onlineMatch.lastSeq=0;onlineMatch.lastEventId=0;onlineSnapshotPrev=null;onlineSnapshotCurrent=null;
  if(state!=='fight')start();
  onlineReceiveSnapshot(snapshot);onlineStartInputLoop();onlineSetStatus('Online verbunden · Positionen werden synchronisiert.','success');
 }
