@@ -142,7 +142,7 @@ app.post('/api/lobbies/:id/start', auth, async (req, res) => {
   if (!(members || []).every(x => x.ready)) return res.status(409).json({ error: 'ALL_PLAYERS_MUST_BE_READY' });
   const { data: updated, error } = await admin.from('lobbies').update({ status: 'playing' }).eq('id', lobby.id).eq('status', 'waiting').select('*').maybeSingle();
   if (error || !updated) return res.status(409).json({ error: 'LOBBY_START_CONFLICT' });
-  await publishLobby(lobby.id, 'match_started');
+  await publishLobby(lobby.id);
   res.json({ ok: true, lobby: await getLobby(lobby.id) });
 });
 app.post('/api/lobbies/:id/character', auth, async (req, res) => {
@@ -200,7 +200,7 @@ app.get('/api/friends', auth, async(req,res)=>{
   if(a.error||b.error||incoming.error||outgoing.error)return res.status(500).json({error:'FRIENDS_LOAD_FAILED'});
   const ids=[...(a.data||[]).map(x=>x.user_high),...(b.data||[]).map(x=>x.user_low)];
   let friends=[];
-  if(ids.length){const [p,pr]=await Promise.all([admin.from('profiles').select('id,username,rating,highest_rating,ranked_wins').in('id',ids),admin.from('player_presence').select('user_id,status,last_seen').in('user_id',ids)]);if(p.error||pr.error)return res.status(500).json({error:'FRIENDS_LOAD_FAILED'});friends=(p.data||[]).map(x=>({...x,presence:(pr.data||[]).find(y=>y.user_id===x.id)||{status:'offline'}}))}
+  if(ids.length){const [p,pr]=await Promise.all([admin.from('profiles').select('id,username,rating,highest_rating,ranked_wins').in('id',ids),admin.from('player_presence').select('user_id,status,last_seen').in('user_id',ids)]);if(p.error||pr.error)return res.status(500).json({error:'FRIENDS_LOAD_FAILED'});friends=(p.data||[]).map(x=>{const presence=(pr.data||[]).find(y=>y.user_id===x.id)||{status:'offline'};if(!presence.last_seen||Date.now()-new Date(presence.last_seen).getTime()>60000)return {...x,presence:{...presence,status:'offline'}};return {...x,presence}})}
   const incomingIds=(incoming.data||[]).map(x=>x.sender_id);let incomingProfiles=[];if(incomingIds.length){const {data:p,error:pe}=await admin.from('profiles').select('id,username').in('id',incomingIds);if(pe)return res.status(500).json({error:'FRIENDS_LOAD_FAILED'});incomingProfiles=p||[]}
   res.json({friends,incoming:(incoming.data||[]).map(x=>({...x,profiles:incomingProfiles.find(p=>p.id===x.sender_id)||null})),outgoing:outgoing.data||[]});
 });
@@ -332,6 +332,10 @@ wss.on('connection', socket => {
         socket.lobbyId = String(msg.lobbyId);
         await admin.from('player_presence').upsert({ user_id: socket.userId, status: 'lobby', lobby_id: socket.lobbyId, last_seen: new Date().toISOString() }, { onConflict: 'user_id' });
         socket.send(JSON.stringify({ type: 'subscribed', lobby: await getLobby(socket.lobbyId) }));
+      } else if (msg.type === 'unsubscribe_lobby') {
+        socket.lobbyId = null;
+        await admin.from('player_presence').upsert({ user_id: socket.userId, status: 'online', lobby_id: null, last_seen: new Date().toISOString() }, { onConflict: 'user_id' });
+        socket.send(JSON.stringify({ type: 'unsubscribed' }));
       } else if (msg.type === 'heartbeat') {
         await admin.from('player_presence').upsert({ user_id: socket.userId, status: socket.lobbyId ? 'lobby' : 'online', lobby_id: socket.lobbyId || null, last_seen: new Date().toISOString() }, { onConflict: 'user_id' });
         socket.send(JSON.stringify({ type: 'heartbeat_ack', at: Date.now() }));
