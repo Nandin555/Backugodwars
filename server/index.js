@@ -185,12 +185,27 @@ app.post('/api/lobbies/:id/kick', auth, async (req, res) => {
   res.json({ ok: true });
 });
 app.post('/api/lobbies/:id/leave', auth, async (req, res) => {
-  const { error } = await admin.from('lobby_members').delete().eq('lobby_id', req.params.id).eq('profile_id', req.user.id);
+  const { data: lobby, error: lobbyError } = await admin.from('lobbies')
+    .select('id,host_id,status,match_id').eq('id', req.params.id).maybeSingle();
+  if (lobbyError || !lobby) return res.status(404).json({ error: 'LOBBY_NOT_FOUND' });
+
+  // Keep match membership while a match is running so a disconnected player can reconnect.
+  if (lobby.status === 'playing' && lobby.match_id) {
+    for (const client of wss.clients) {
+      if (client.userId === req.user.id && client.matchId === lobby.match_id && client.readyState === WebSocket.OPEN) {
+        client.close(4000, 'Player left the active match');
+      }
+    }
+    matchManager.markConnected(lobby.match_id, req.user.id, false);
+    return res.json({ ok: true, matchActive: true, reconnectable: true });
+  }
+
+  const { error } = await admin.from('lobby_members').delete()
+    .eq('lobby_id', req.params.id).eq('profile_id', req.user.id);
   if (error) return res.status(500).json({ error: 'LOBBY_LEAVE_FAILED' });
-  const { data: lobby } = await admin.from('lobbies').select('host_id').eq('id', req.params.id).maybeSingle();
   const { data: members } = await admin.from('lobby_members').select('profile_id').eq('lobby_id', req.params.id);
   if (!members?.length) await admin.from('lobbies').delete().eq('id', req.params.id);
-  else if (lobby?.host_id === req.user.id) await admin.from('lobbies').update({ host_id: members[0].profile_id }).eq('id', req.params.id);
+  else if (lobby.host_id === req.user.id) await admin.from('lobbies').update({ host_id: members[0].profile_id }).eq('id', req.params.id);
   await publishLobby(req.params.id);
   res.json({ ok: true });
 });
@@ -268,31 +283,36 @@ app.post('/api/invite-links/redeem', auth, async (req, res) => {
   const token = String(req.body?.token || '');
   if (!/^[a-f0-9]{64}$/i.test(token)) return res.status(400).json({ error: 'INVALID_INVITE_LINK' });
   const tokenHash = createHash('sha256').update(token).digest('hex');
-  const { data: invite, error } = await admin.from('lobby_link_invites').select('*').eq('token_hash', tokenHash).maybeSingle();
-  if (error || !invite || invite.revoked_at || new Date(invite.expires_at).getTime() <= Date.now() || invite.uses >= invite.max_uses) return res.status(404).json({ error: 'INVITE_LINK_EXPIRED_OR_INVALID' });
-  const { data: lobby } = await admin.from('lobbies').select('*').eq('id', invite.lobby_id).maybeSingle();
-  if (!lobby || lobby.status !== 'waiting') return res.status(404).json({ error: 'LOBBY_NOT_JOINABLE' });
-  const { data: members } = await admin.from('lobby_members').select('profile_id').eq('lobby_id', lobby.id);
-  if ((members || []).length >= (lobby.mode === 'teams' ? 4 : 2) && !(members || []).some(m => m.profile_id === req.user.id)) return res.status(409).json({ error: 'LOBBY_FULL' });
-  const { data: used, error: useError } = await admin.from('lobby_link_invites').update({ uses: invite.uses + 1 }).eq('id', invite.id).eq('uses', invite.uses).select('id').maybeSingle();
-  if (useError || !used) return res.status(409).json({ error: 'INVITE_LINK_ALREADY_USED' });
-  const { error: joinError } = await admin.from('lobby_members').upsert({ lobby_id: lobby.id, profile_id: req.user.id, character: safeCharacter(req.body?.character), ready: false }, { onConflict: 'lobby_id,profile_id' });
-  if (joinError) return res.status(500).json({ error: 'LOBBY_JOIN_FAILED' });
-  await publishLobby(lobby.id);
-  res.json({ lobby: await getLobby(lobby.id) });
+  const { data: lobbyId, error } = await admin.rpc('redeem_lobby_link_invite', {
+    p_token_hash: tokenHash,
+    p_user_id: req.user.id,
+    p_character: safeCharacter(req.body?.character)
+  });
+  if (error) {
+    const code = String(error.message || '');
+    if (code.includes('LOBBY_FULL')) return res.status(409).json({ error: 'LOBBY_FULL' });
+    if (code.includes('LOBBY_NOT_JOINABLE')) return res.status(409).json({ error: 'LOBBY_NOT_JOINABLE' });
+    if (code.includes('INVITE_LINK_EXPIRED_OR_INVALID')) return res.status(404).json({ error: 'INVITE_LINK_EXPIRED_OR_INVALID' });
+    return res.status(500).json({ error: 'LOBBY_JOIN_FAILED' });
+  }
+  await publishLobby(lobbyId);
+  res.json({ lobby: await getLobby(lobbyId) });
 });
 app.post('/api/invites/:id/accept', auth, async (req, res) => {
-  const { data: invite } = await admin.from('lobby_invites').select('*').eq('id', req.params.id).eq('invitee_id', req.user.id).eq('status', 'pending').maybeSingle();
-  if (!invite || new Date(invite.expires_at).getTime() <= Date.now()) return res.status(404).json({ error: 'INVITE_EXPIRED_OR_NOT_FOUND' });
-  const { data: lobby } = await admin.from('lobbies').select('*').eq('id', invite.lobby_id).maybeSingle();
-  if (!lobby || lobby.status !== 'waiting') return res.status(404).json({ error: 'LOBBY_NOT_JOINABLE' });
-  const { data: members } = await admin.from('lobby_members').select('profile_id').eq('lobby_id', lobby.id);
-  if ((members || []).length >= (lobby.mode === 'teams' ? 4 : 2) && !(members || []).some(m => m.profile_id === req.user.id)) return res.status(409).json({ error: 'LOBBY_FULL' });
-  const { error } = await admin.from('lobby_members').upsert({ lobby_id: lobby.id, profile_id: req.user.id, character: safeCharacter(req.body?.character), ready: false }, { onConflict: 'lobby_id,profile_id' });
-  if (error) return res.status(500).json({ error: 'LOBBY_JOIN_FAILED' });
-  await admin.from('lobby_invites').update({ status: 'accepted' }).eq('id', invite.id).eq('status', 'pending');
-  await publishLobby(lobby.id);
-  res.json({ lobby: await getLobby(lobby.id) });
+  const { data: lobbyId, error } = await admin.rpc('accept_lobby_invite', {
+    p_invite_id: req.params.id,
+    p_user_id: req.user.id,
+    p_character: safeCharacter(req.body?.character)
+  });
+  if (error) {
+    const code = String(error.message || '');
+    if (code.includes('INVITE_EXPIRED_OR_NOT_FOUND')) return res.status(404).json({ error: 'INVITE_EXPIRED_OR_NOT_FOUND' });
+    if (code.includes('LOBBY_FULL')) return res.status(409).json({ error: 'LOBBY_FULL' });
+    if (code.includes('LOBBY_NOT_JOINABLE')) return res.status(409).json({ error: 'LOBBY_NOT_JOINABLE' });
+    return res.status(500).json({ error: 'LOBBY_JOIN_FAILED' });
+  }
+  await publishLobby(lobbyId);
+  res.json({ lobby: await getLobby(lobbyId) });
 });
 app.post('/api/friends/invite',auth,async(req,res)=>{
   const lobbyId=String(req.body?.lobbyId||''),invitee=String(req.body?.userId||'');
