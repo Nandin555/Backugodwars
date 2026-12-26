@@ -98,7 +98,7 @@ function damageFor(attacker, type, isBoss) {
     : kind === 'sahur' ? (type === 'special' ? 5 : type === 'kick' ? 4 : 3)
     : kind === 'hagrid' ? (type === 'kick' ? 27 : 18)
     : kind === 'michelus' ? (type === 'special' ? 22 : type === 'kick' ? 16 : 10)
-    : (type === 'special' ? 27 : type === 'kick' ? 17 : 9);
+    : (type === 'special' ? 27 : type === 'kick' || type === 'jump_kick' ? 17 : 9);
   if (isBoss) damage = Math.round(damage * 1.35);
   if (type === 'jump_kick') damage *= 2;
   if (kind === 'goldenBacku') damage *= 2;
@@ -116,7 +116,7 @@ function applyHit(state, attacker, target, type, bossAttacker = false) {
   const previousHp = target.hp;
   target.hp = Math.max(0, target.hp - damage);
   target.stun = 7;
-  target.knockback = (target.knockback || 0) + (attacker.facing || 1) * (type === 'kick' ? 2.8 : 1.8);
+  target.knockback = (target.knockback || 0) + (attacker.facing || 1) * (type === 'jump_kick' ? 4.2 : type === 'kick' ? 2.8 : 1.8);
   attacker.attack.hit = true;
   emit(state, 'combat_event', {
     event: 'hit', attackerId: attacker.playerId || attacker.id,
