@@ -354,3 +354,72 @@ test('Lorenzo football projectile uses the original gravity', () => {
   stepGameState(state, 1 / 60);
   assert.ok(Math.abs(state.projectiles[0].vy - 7.06) < 0.001);
 });
+
+
+test('four-player co-op shares one authoritative boss and all player snapshots', () => {
+  const four = [
+    { profile_id: 'player-a', character: 'backu' },
+    { profile_id: 'player-b', character: 'lorenzo' },
+    { profile_id: 'player-c', character: 'basile' },
+    { profile_id: 'player-d', character: 'hussein' }
+  ];
+  const state = createGameState({ matchId: 'coop-four', mode: 'teams', members: four, seed: 8 });
+  assert.equal(Object.keys(state.players).length, 4);
+  assert.equal(state.enemies.length, 1);
+  const snapshot = createSnapshot(state);
+  assert.equal(snapshot.players.length, 4);
+  assert.equal(snapshot.enemies.length, 1);
+  stepGameState(state, 1 / 20);
+  assert.ok(four.some(member => member.profile_id === state.enemies[0].targetId));
+});
+
+test('server rejects invalid duel rosters and downgrades non-playable boss IDs', () => {
+  assert.throws(() => createGameState({
+    matchId: 'invalid-three-player-duel',
+    mode: 'duel',
+    members: [
+      { profile_id: 'player-a', character: 'backu' },
+      { profile_id: 'player-b', character: 'lorenzo' },
+      { profile_id: 'player-c', character: 'basile' }
+    ]
+  }), /INVALID_MATCH_MEMBERS/);
+  const state = createGameState({
+    matchId: 'invalid-character',
+    mode: 'duel',
+    members: [
+      { profile_id: 'player-a', character: 'hagrid' },
+      { profile_id: 'player-b', character: 'backu' }
+    ]
+  });
+  assert.equal(state.players['player-a'].character, 'backu');
+});
+
+test('Mischa special is represented by a server-owned stun projectile', () => {
+  const roster = [{ profile_id: 'player-a', character: 'mischa' }, { profile_id: 'player-b', character: 'backu' }];
+  const state = createGameState({ matchId: 'special-mischa', mode: 'duel', members: roster });
+  applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'special-mischa', seq: 1, input: { action: 'special' } });
+  stepGameState(state, 1 / 20);
+  assert.equal(state.projectiles.length, 1);
+  assert.equal(state.projectiles[0].type, 'mischa');
+  assert.equal(state.players['player-a'].specialCooldown, 600);
+});
+
+test('Wojciech special uses the authoritative Poland projectile values', () => {
+  const roster = [{ profile_id: 'player-a', character: 'wojciech' }, { profile_id: 'player-b', character: 'backu' }];
+  const state = createGameState({ matchId: 'special-wojciech', mode: 'duel', members: roster });
+  applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'special-wojciech', seq: 1, input: { action: 'special' } });
+  stepGameState(state, 1 / 20);
+  assert.equal(state.projectiles[0].type, 'poland');
+  assert.equal(state.projectiles[0].damage, 58);
+  assert.equal(state.projectiles[0].radius, 78);
+});
+
+test('Golden Backu special retains double burst damage', () => {
+  const roster = [{ profile_id: 'player-a', character: 'goldenBacku' }, { profile_id: 'player-b', character: 'backu' }];
+  const state = createGameState({ matchId: 'special-golden-backu', mode: 'duel', members: roster });
+  state.players['player-a'].x = 300;
+  state.players['player-b'].x = 450;
+  applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'special-golden-backu', seq: 1, input: { action: 'special' } });
+  stepGameState(state, 1 / 20);
+  assert.equal(state.players['player-b'].hp, 78);
+});
