@@ -428,3 +428,43 @@ test('Golden Backu special retains double burst damage', () => {
   stepGameState(state, 1 / 20);
   assert.equal(state.players['player-b'].hp, 78);
 });
+test('two players move independently and snapshots preserve both character identities', () => {
+  const roster = [
+    { profile_id: 'player-a', character: 'mischa' },
+    { profile_id: 'player-b', character: 'goldenBacku' }
+  ];
+  const state = createGameState({ matchId: 'independent-two-player-input', mode: 'teams', members: roster });
+  const beforeA = state.players['player-a'].x;
+  const beforeB = state.players['player-b'].x;
+
+  assert.equal(applyPlayerInput(state, 'player-a', {
+    type: 'player_input', matchId: state.matchId, seq: 1, input: { moveX: 1 }
+  }).ok, true);
+  assert.equal(applyPlayerInput(state, 'player-b', {
+    type: 'player_input', matchId: state.matchId, seq: 1, input: { moveX: -1 }
+  }).ok, true);
+
+  for (let i = 0; i < 10; i++) stepGameState(state, 1 / 20);
+  assert.ok(state.players['player-a'].x > beforeA);
+  assert.ok(state.players['player-b'].x < beforeB);
+
+  const snapshot = createSnapshot(state);
+  assert.deepEqual(
+    snapshot.players.map(player => [player.playerId, player.character]),
+    [['player-a', 'mischa'], ['player-b', 'goldenBacku']]
+  );
+  assert.ok(snapshot.players.every(player =>
+    Number.isFinite(player.x) && Number.isFinite(player.y) && Number.isFinite(player.hp)
+  ));
+});
+
+test('initial tick-zero snapshot is valid and contains visible player entities', () => {
+  const state = createGameState({ matchId: 'initial-visible-snapshot', mode: 'duel', members });
+  const snapshot = createSnapshot(state);
+  assert.equal(snapshot.seq, 0);
+  assert.equal(snapshot.players.length, 2);
+  assert.ok(snapshot.players.every(player =>
+    typeof player.character === 'string' && player.character.length > 0 &&
+    Number.isFinite(player.x) && Number.isFinite(player.y)
+  ));
+});
