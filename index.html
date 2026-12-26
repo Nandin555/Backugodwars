@@ -884,6 +884,7 @@ function onlineApplySnapshot(now){
 }
 function onlineEnterFight(snapshot){
  cpuMode=false;onlineMatch.joining=false;onlineMatch.active=true;onlineMatch.suspended=false;onlineMatch.finished=false;onlineMatch.lastSeq=0;onlineMatch.lastEventId=Math.max(0,...(snapshot?.events||[]).map(e=>Number(e.id)||0));onlineSnapshotPrev=null;onlineSnapshotCurrent=null;
+ const self=snapshot?.players?.find(p=>p.playerId===oss?.user?.id);if(Number.isSafeInteger(self?.inputSeq))onlineInputSeq=Math.max(onlineInputSeq,self.inputSeq);
  if(state!=='fight')start();
  onlineReceiveSnapshot(snapshot);onlineStartInputLoop();onlineSetStatus('Online verbunden · Positionen werden synchronisiert.','success');
 }
