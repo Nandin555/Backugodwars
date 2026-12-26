@@ -6,6 +6,17 @@ const MAX_PLAYERS = 4;
 const MAX_INPUT_SEQ_GAP = 120;
 const ACTIONS = new Set(['move', 'jump', 'box', 'kick', 'special']);
 const PLAYER_HP = { basile: 115 };
+const ABILITY_DATA = {
+  backu: { cooldown: 600, type: 'burst', damage: 36, range: 220, stun: 13 },
+  goldenBacku: { cooldown: 600, type: 'burst', damage: 72, range: 220, stun: 13 },
+  lorenzo: { cooldown: 600, type: 'football', vx: 4.3, vy: -7.4, damage: 52, radius: 105 },
+  wojciech: { cooldown: 600, type: 'poland', vx: 5.1, vy: -5.8, damage: 58, radius: 78 },
+  mischa: { cooldown: 600, type: 'mischa', duration: 18, stun: 120 },
+  hussein: { cooldown: 600, type: 'speed', duration: 300, speed: 10.2 },
+  goonmil: { cooldown: 720, type: 'goonmil', duration: 28, puddleDuration: 300, radius: 92, tick: 60, amount: 10 },
+  basile: { cooldown: 1200, type: 'clones', cloneHp: 20, cloneDuration: 600 }
+};
+
 const BOSS_LEVELS = [
   { kind: 'sahur', hp: 260 },
   { kind: 'michelus', hp: 650 },
@@ -49,7 +60,7 @@ export function createGameState({ matchId, mode = 'duel', seed = 1, members = []
     matchId, mode, seed: Number.isFinite(Number(seed)) ? Number(seed) : 1,
     status: 'running', createdAt: now, updatedAt: now, tick: 0,
     players, enemies, projectiles: [], events: [], level: cooperative ? 1 : 0,
-    nextEventId: 1, lastCombatEvents: []
+    nextEventId: 1, lastCombatEvents: [], projectiles: [], areaEffects: [], clones: []
   };
 }
 
@@ -87,6 +98,12 @@ function beginAttack(state, fighter, type, isBoss = false) {
     emit(state, 'special_unavailable', { ownerId: fighter.playerId || null, character: fighter.character || fighter.kind });
     return false;
   }
+  const kind = fighter.character || fighter.kind;
+  if (kind === 'timo' && fighter.baguetteReady && type === 'box') {
+    fighter.baguetteReady = false;
+    fighter.specialCooldown = 600;
+    fighter.baguetteSwing = true;
+  }
   const attackType = type === 'box' ? 'box' : type === 'kick' ? (fighter.y > 0 ? 'jump_kick' : 'kick') : 'special';
   const duration = attackType === 'box' ? 25 : attackType === 'jump_kick' ? 42 : attackType === 'kick' ? 34 : 150;
   fighter.attack = { type: attackType, frame: 0, duration, hit: false };
@@ -104,23 +121,23 @@ function damageFor(attacker, type, isBoss) {
     : (type === 'special' ? 27 : type === 'kick' || type === 'jump_kick' ? 17 : 9);
   if (isBoss) damage = Math.round(damage * 1.35);
   if (type === 'jump_kick') damage *= 2;
-  if (kind === 'goldenBacku') damage *= 2;
+  if (kind === 'goldenBacku') damage *= 2;\n  if (kind === 'timo' && attacker.baguetteSwing) damage *= 10;\n  if (kind === 'basileClone') damage = Math.max(1, Math.round(damage * .5));
   return damage;
 }
 function applyHit(state, attacker, target, type, bossAttacker = false) {
   if (!target || target.hp <= 0 || attacker.attack?.hit) return;
-  const reach = (attacker.kind || attacker.character) === 'hagrid' ? 132
+  let reach = (attacker.kind || attacker.character) === 'hagrid' ? 132
     : (attacker.kind || attacker.character) === 'michelus' ? (type === 'special' ? 165 : 115)
     : type === 'special' ? 145 : type === 'kick' ? 102 : 78;
-  const dx = target.x - attacker.x;
+  if ((attacker.character || attacker.kind) === 'timo' && attacker.baguetteSwing) reach *= 2;\n  const dx = target.x - attacker.x;
   if (Math.abs(dx) > reach || Math.abs(target.y - attacker.y) > 65) return;
   if (Math.sign(dx || attacker.facing) !== (attacker.facing || 1)) return;
   const damage = damageFor(attacker, type, bossAttacker);
   const previousHp = target.hp;
   target.hp = Math.max(0, target.hp - damage);
-  target.stun = 7;
+  target.stun = (attacker.character || attacker.kind) === 'hagrid' ? 7 : 7;
   target.knockback = (target.knockback || 0) + (attacker.facing || 1) * (type === 'jump_kick' ? 4.2 : type === 'kick' ? 2.8 : 1.8);
-  attacker.attack.hit = true;
+  attacker.attack.hit = true;\n  if ((attacker.character || attacker.kind) === 'timo' && attacker.baguetteSwing) attacker.baguetteSwing = false;
   emit(state, 'combat_event', {
     event: 'hit', attackerId: attacker.playerId || attacker.id,
     targetId: target.playerId || target.id, attackType: type,
@@ -132,7 +149,110 @@ function applyHit(state, attacker, target, type, bossAttacker = false) {
     emit(state, 'fighter_defeated', { fighterId: target.playerId || target.id });
   }
 }
-function advanceCampaign(state) {
+
+function activateSpecial(state, fighter) {
+  const kind = fighter.character || fighter.kind;
+  if (kind === 'timo') {
+    if (fighter.specialCooldown > 0 || fighter.baguetteReady) return false;
+    fighter.baguetteReady = true;
+    emit(state, 'special_armed', { ownerId: fighter.playerId, character: kind, ability: 'baguette' });
+    return true;
+  }
+  const ability = ABILITY_DATA[kind];
+  if (!ability || fighter.specialCooldown > 0) {
+    emit(state, 'special_unavailable', { ownerId: fighter.playerId || null, character: kind });
+    return false;
+  }
+  fighter.specialCooldown = ability.cooldown;
+  if (ability.type === 'speed') {
+    fighter.mbappeTimer = ability.duration;
+    emit(state, 'special_activated', { ownerId: fighter.playerId, character: kind, ability: ability.type, duration: ability.duration });
+  } else if (ability.type === 'clones') {
+    for (const side of [-1, 1]) state.clones.push({
+      id: randomUUID(), ownerId: fighter.playerId, kind: 'basileClone',
+      x: clamp(fighter.x + side * 42, 0, 1200), y: fighter.y, hp: ability.cloneHp,
+      maxHp: ability.cloneHp, life: ability.cloneDuration, side, facing: fighter.facing,
+      attack: null, cooldown: 12, stun: 0, knockback: 0, defeated: false
+    });
+    emit(state, 'special_activated', { ownerId: fighter.playerId, character: kind, ability: ability.type, cloneIds: state.clones.slice(-2).map(x => x.id) });
+  } else if (ability.type === 'burst') {
+    const targets = state.mode === 'teams' ? state.enemies : Object.values(state.players).filter(p => p.playerId !== fighter.playerId);
+    const target = targets.filter(t => t.hp > 0 && Math.abs(t.x - fighter.x) <= ability.range && Math.abs((t.y || 0) - fighter.y) <= 65)
+      .sort((a,b) => Math.abs(a.x-fighter.x)-Math.abs(b.x-fighter.x))[0];
+    if (target) applyDirectDamage(state, fighter, target, ability.damage, ability.stun || 0, 'special');
+    emit(state, 'special_activated', { ownerId: fighter.playerId, character: kind, ability: ability.type, targetId: target?.playerId || target?.id || null });
+  } else {
+    const dir = fighter.facing || 1;
+    state.projectiles.push({
+      id: randomUUID(), ownerId: fighter.playerId, character: kind, type: ability.type,
+      x: fighter.x + dir * 25, y: fighter.y - (kind === 'lorenzo' ? 130 : 105),
+      vx: dir * ability.vx, vy: ability.vy, age: 0, duration: ability.duration || 150,
+      damage: ability.damage || 0, radius: ability.radius || 0, hit: false,
+      startX: fighter.x + dir * 25, startY: fighter.y - 105,
+      targetX: state.mode === 'teams' ? (state.enemies[0]?.x ?? fighter.x) : (Object.values(state.players).find(p => p.playerId !== fighter.playerId)?.x ?? fighter.x),
+      targetY: 0
+    });
+    emit(state, 'projectile_spawned', { projectileId: state.projectiles.at(-1).id, ownerId: fighter.playerId, character: kind, projectileType: ability.type });
+  }
+  return true;
+}
+function applyDirectDamage(state, attacker, target, damage, stun = 0, attackType = 'special') {
+  if (!target || target.hp <= 0) return false;
+  const before = target.hp;
+  target.hp = Math.max(0, target.hp - damage);
+  target.stun = Math.max(target.stun || 0, stun);
+  target.knockback = (target.knockback || 0) + (attacker.facing || 1) * 2;
+  emit(state, 'combat_event', { event: 'hit', attackerId: attacker.playerId || attacker.id, targetId: target.playerId || target.id, attackType, damage: before-target.hp, targetHp: target.hp, knockback: target.knockback, defeated: target.hp <= 0 });
+  if (target.hp <= 0) { target.defeated = true; emit(state, 'fighter_defeated', { fighterId: target.playerId || target.id }); }
+  return true;
+}
+function stepProjectiles(state, dt) {
+  const keep = [];
+  for (const p of state.projectiles) {
+    p.age += dt * 60;
+    if (p.type === 'goonmil' || p.type === 'mischa') {
+      const progress = Math.min(1, p.age / p.duration);
+      p.x = p.startX + (p.targetX-p.startX)*progress;
+      p.y = p.startY + (p.targetY-p.startY)*progress - (p.type === 'mischa' ? Math.sin(progress*Math.PI)*38 : 0);
+      if (progress >= 1 && !p.hit) {
+        p.hit = true;
+        if (p.type === 'goonmil') state.areaEffects.push({ id: randomUUID(), ownerId:p.ownerId, type:'milk_puddle', x:p.targetX, y:0, radius:92, life:300, tick:0, damage:10, healing:10 });
+        else {
+          const target = state.enemies[0] || Object.values(state.players).find(x=>x.playerId!==p.ownerId);
+          if (target) target.stun = Math.max(target.stun||0,120);
+        }
+        emit(state, 'projectile_hit', { projectileId:p.id, projectileType:p.type });
+      }
+      if (progress < 1) keep.push(p);
+      continue;
+    }
+    p.vy += (p.type === 'formula' ? .015 : .12) * dt * 60;
+    p.x += p.vx * dt * 60; p.y += p.vy * dt * 60;
+    if (!p.exploded && (p.y <= 0 || Math.abs((state.enemies[0]?.x ?? p.targetX)-p.x)<30)) {
+      p.exploded = true; p.life = 48;
+      const target = state.mode === 'teams' ? state.enemies[0] : Object.values(state.players).find(x=>x.playerId!==p.ownerId);
+      if (target && target.hp>0 && Math.abs(target.x-p.x)<p.radius) applyDirectDamage(state, state.players[p.ownerId] || {playerId:p.ownerId,facing:Math.sign(p.vx)}, target, p.damage, p.type==='football'?20:12, p.type);
+      emit(state, 'projectile_hit', { projectileId:p.id, projectileType:p.type, targetId:target?.id || target?.playerId || null });
+    }
+    if (p.exploded) { p.life -= dt*60; if (p.life>0) keep.push(p); }
+    else if (p.age<150 && p.x>=0 && p.x<=1200) keep.push(p);
+  }
+  state.projectiles = keep;
+  const players = Object.values(state.players);
+  for (const a of state.areaEffects) {
+    a.life -= dt*60; a.tick += dt*60;
+    while (a.tick >= 60 && a.life > 0) {
+      a.tick -= 60;
+      const boss = state.enemies[0];
+      if (boss && boss.hp>0 && Math.abs(boss.x-a.x)<a.radius) applyDirectDamage(state, {playerId:a.ownerId,facing:1}, boss, a.damage, 0, 'milk_puddle');
+      for (const p of players) if (p.hp>0 && Math.abs(p.x-a.x)<a.radius) p.hp=Math.min(p.maxHp,p.hp+a.healing);
+      emit(state, 'area_effect_updated', { effectId:a.id, life:a.life });
+    }
+  }
+  state.areaEffects = state.areaEffects.filter(a=>a.life>0);
+  state.clones = state.clones.filter(c => { c.life -= dt*60; return c.life>0 && c.hp>0; });
+}
+\nfunction advanceCampaign(state) {
   if (state.mode !== 'teams' || !state.enemies.length || state.enemies[0].hp > 0) return;
   const previous = state.enemies[0];
   if (state.level >= BOSS_LEVELS.length) {
@@ -185,9 +305,9 @@ export function stepGameState(state, dt = 1 / TICK_RATE, now = Date.now()) {
   const frames = dt * 60;
   for (const player of Object.values(state.players)) {
     player.cooldown = Math.max(0, player.cooldown - frames);
-    player.specialCooldown = Math.max(0, player.specialCooldown - frames);
+    player.specialCooldown = Math.max(0, player.specialCooldown - frames);\n    player.mbappeTimer = Math.max(0, (player.mbappeTimer || 0) - frames);
     player.stun = Math.max(0, player.stun - frames);
-    player.vx = player.input.moveX * 260;
+    player.vx = player.input.moveX * (player.mbappeTimer > 0 ? 612 : 204);
     if (player.input.actions.includes('jump') && player.grounded) { player.vy = 650; player.grounded = false; }
     if (player.stun <= 0) player.x = clamp(player.x + player.vx * dt, 0, 1200);
     if (!player.grounded) {
@@ -206,7 +326,7 @@ export function stepGameState(state, dt = 1 / TICK_RATE, now = Date.now()) {
       stepAttack(state, player, targets);
     }
   }
-  for (const enemy of state.enemies) {
+  stepProjectiles(state, dt);\n  for (const enemy of state.enemies) {
     enemy.cooldown = Math.max(0, enemy.cooldown - frames);
     enemy.stun = Math.max(0, enemy.stun - frames);
     if (enemy.knockback) { enemy.x = clamp(enemy.x + enemy.knockback * frames, 0, 1200); enemy.knockback *= Math.pow(.82, frames); }
@@ -235,14 +355,14 @@ export function createSnapshot(state) {
       playerId: p.playerId, character: p.character, entityId: p.entityId,
       x: p.x, y: p.y, vx: p.vx, vy: p.vy, hp: p.hp, maxHp: p.maxHp,
       facing: p.facing, grounded: p.grounded, connected: p.connected,
-      attack: p.attack, stun: p.stun, specialCooldown: p.specialCooldown
+      attack: p.attack, stun: p.stun, specialCooldown: p.specialCooldown, baguetteReady: p.baguetteReady, mbappeTimer: p.mbappeTimer
     })),
     enemies: state.enemies.map(e => ({
       id: e.id, kind: e.kind, level: e.level, x: e.x, y: e.y,
       hp: e.hp, maxHp: e.maxHp, facing: e.facing, attack: e.attack,
       phase: e.phase, stun: e.stun
     })),
-    events: state.lastCombatEvents
+    projectiles: state.projectiles, areaEffects: state.areaEffects, clones: state.clones, events: state.lastCombatEvents
   };
 }
 
