@@ -214,6 +214,20 @@ function stepProjectiles(state, dt) {
   const keep = [];
   for (const p of state.projectiles) {
     p.age += dt * 60;
+    if (p.fromBoss) {
+      const target = state.players[p.targetId];
+      p.vy -= (p.gravity || .12) * dt * 60;
+      p.x += p.vx * dt * 60;
+      p.y += p.vy * dt * 60;
+      if (target && target.hp > 0 && !p.hit && Math.abs(target.x - p.x) < 30 && Math.abs((target.y + 65) - p.y) < 48) {
+        applyDirectDamage(state, { id: p.ownerEntityId, facing: Math.sign(p.vx) }, target, p.damage, p.stun, p.type);
+        target.knockback += Math.sign(p.vx) * p.knockback;
+        p.hit = true;
+        emit(state, 'enemy_attack', { bossId: p.ownerEntityId, targetId: target.playerId, attack: p.type, projectileId: p.id });
+      }
+      if (!p.hit && p.age < p.life && p.x >= 0 && p.x <= 1200 && p.y > 0) keep.push(p);
+      continue;
+    }
     if (p.type === 'goonmil' || p.type === 'mischa') {
       const progress = Math.min(1, p.age / p.duration);
       p.x = p.startX + (p.targetX-p.startX)*progress;
@@ -401,7 +415,13 @@ function stepBossAI(state, boss, dt) {
         const type = boss.kind === 'meienberger' ? (state.tick % 2 ? 'formula' : 'fruit') : 'cheese';
         bossProjectile(state, boss, target, type);
         boss.specialCooldown = 600;
-        boss.cooldown = boss.kind === 'michelus' ? 58 : 105;
+        boss.cooldown = 105;
+      } else if (useSpecial && (boss.kind === 'sahur' || boss.kind === 'michelus')) {
+        const damage = boss.kind === 'sahur' ? 5 : 22;
+        applyDirectDamage(state, boss, target, damage, 7, 'special');
+        boss.specialCooldown = 600;
+        boss.cooldown = boss.kind === 'sahur' ? 230 : 58;
+        emit(state, 'enemy_special', { bossId: boss.id, boss: boss.kind, targetId: target.playerId, damage });
       } else {
         const attackType = distance < cfg.range - 5 ? 'box' : 'kick';
         beginAttack(state, boss, attackType, true);
@@ -475,7 +495,7 @@ export function createSnapshot(state) {
     enemies: state.enemies.map(e => ({
       id: e.id, kind: e.kind, level: e.level, x: e.x, y: e.y,
       hp: e.hp, maxHp: e.maxHp, facing: e.facing, attack: e.attack,
-      phase: e.phase, stun: e.stun
+      phase: e.phase, stun: e.stun, targetId: e.targetId, hagridPhase: e.hagridPhase, hagridTimer: e.hagridTimer, cooldown: e.cooldown, specialCooldown: e.specialCooldown, aiState: e.aiState
     })),
     projectiles: state.projectiles, areaEffects: state.areaEffects, clones: state.clones, events: state.lastCombatEvents
   };
