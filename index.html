@@ -876,7 +876,7 @@ function orender(l){
  $('onlineLobby').innerHTML='<b>'+modeName+'</b><div class="online-code">CODE: '+oesc(l.invite_code)+'</div><div class="online-muted">'+(l.is_public?'Öffentlich':'Privat')+' · '+ms.length+(l.mode==='duel'?' / 2':' / 4')+' Spieler · '+(waiting?'LOBBY':'MATCH VORBEREITET')+'</div>'+rows+
  '<div class="online-actions">'+(waiting?'<button id="onlineCharacter">MEINEN CHARAKTER ÜBERNEHMEN</button><button id="onlineReady" '+(!me?'disabled':'')+'>'+(isReady(me||{})?'BEREIT · ÄNDERN':'BEREIT MELDEN')+'</button>':'')+
  (host&&waiting?'<button id="onlineStart" '+(!canStart?'disabled':'')+'>'+(lobbyStartBusy?'WIRD VORBEREITET…':'MATCH VORBEREITEN')+'</button><button id="onlineShare">LINK TEILEN</button>':'')+
- (waiting?'<button id="onlineLeave">LOBBY VERLASSEN</button>':'')+'</div><div class="online-muted">'+oesc(reason)+'</div>'+matchInfo;
+ '<button id="onlineLeave">'+(waiting?'LOBBY VERLASSEN':'MATCH-LOBBY VERLASSEN')+'</button></div><div class="online-muted">'+oesc(reason)+'</div>'+matchInfo;
  $('onlineLobby').querySelectorAll('[data-kick]').forEach(b=>b.onclick=async()=>{try{await oapi('/api/lobbies/'+l.id+'/kick',{method:'POST',body:JSON.stringify({userId:b.dataset.kick})});await osyncLobby()}catch(e){ostatus(e.message,'error')}});
  const characterButton=$('onlineCharacter');
  if(characterButton)characterButton.onclick=async()=>{try{const d=await oapi('/api/lobbies/'+l.id+'/character',{method:'POST',body:JSON.stringify({character:chosen})});orender(d.lobby)}catch(e){ostatus(e.message,'error')}};
