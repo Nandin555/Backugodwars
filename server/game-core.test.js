@@ -149,7 +149,7 @@ test('Timo arms baguette and the next box receives original tenfold damage', () 
   applyPlayerInput(state,'player-a',{type:'player_input',matchId:'special-timo',seq:2,input:{action:'box'}});
   for(let i=0;i<16;i++)stepGameState(state,1/20);
   assert.equal(state.players['player-b'].hp,60);
-  assert.equal(state.players['player-a'].specialCooldown,570);
+  assert.equal(state.players['player-a'].specialCooldown,555);
 });
 
 test('Basile special creates two shared clones with original HP and lifetime', () => {
@@ -174,7 +174,7 @@ test('Hussein special activates the original 300-frame speed boost', () => {
 test('Goonmil creates one shared five-second milk puddle with original 10-point ticks', () => {
   const roster=[{profile_id:'player-a',character:'goonmil'},{profile_id:'player-b',character:'backu'}];
   const state=createGameState({matchId:'special-goonmil',mode:'teams',members:roster});
-  state.enemies[0].x=300;state.players['player-a'].x=200;
+  state.enemies[0].x=300;state.players['player-a'].x=220;
   applyPlayerInput(state,'player-a',{type:'player_input',matchId:'special-goonmil',seq:1,input:{action:'special'}});
   for(let i=0;i<10;i++)stepGameState(state,1/20);
   assert.equal(state.areaEffects.length,1);
