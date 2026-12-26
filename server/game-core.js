@@ -121,7 +121,9 @@ function damageFor(attacker, type, isBoss) {
     : (type === 'special' ? 27 : type === 'kick' || type === 'jump_kick' ? 17 : 9);
   if (isBoss) damage = Math.round(damage * 1.35);
   if (type === 'jump_kick') damage *= 2;
-  if (kind === 'goldenBacku') damage *= 2;\n  if (kind === 'timo' && attacker.baguetteSwing) damage *= 10;\n  if (kind === 'basileClone') damage = Math.max(1, Math.round(damage * .5));
+  if (kind === 'goldenBacku') damage *= 2;
+  if (kind === 'timo' && attacker.baguetteSwing) damage *= 10;
+  if (kind === 'basileClone') damage = Math.max(1, Math.round(damage * .5));
   return damage;
 }
 function applyHit(state, attacker, target, type, bossAttacker = false) {
@@ -129,7 +131,8 @@ function applyHit(state, attacker, target, type, bossAttacker = false) {
   let reach = (attacker.kind || attacker.character) === 'hagrid' ? 132
     : (attacker.kind || attacker.character) === 'michelus' ? (type === 'special' ? 165 : 115)
     : type === 'special' ? 145 : type === 'kick' ? 102 : 78;
-  if ((attacker.character || attacker.kind) === 'timo' && attacker.baguetteSwing) reach *= 2;\n  const dx = target.x - attacker.x;
+  if ((attacker.character || attacker.kind) === 'timo' && attacker.baguetteSwing) reach *= 2;
+  const dx = target.x - attacker.x;
   if (Math.abs(dx) > reach || Math.abs(target.y - attacker.y) > 65) return;
   if (Math.sign(dx || attacker.facing) !== (attacker.facing || 1)) return;
   const damage = damageFor(attacker, type, bossAttacker);
@@ -137,7 +140,8 @@ function applyHit(state, attacker, target, type, bossAttacker = false) {
   target.hp = Math.max(0, target.hp - damage);
   target.stun = (attacker.character || attacker.kind) === 'hagrid' ? 7 : 7;
   target.knockback = (target.knockback || 0) + (attacker.facing || 1) * (type === 'jump_kick' ? 4.2 : type === 'kick' ? 2.8 : 1.8);
-  attacker.attack.hit = true;\n  if ((attacker.character || attacker.kind) === 'timo' && attacker.baguetteSwing) attacker.baguetteSwing = false;
+  attacker.attack.hit = true;
+  if ((attacker.character || attacker.kind) === 'timo' && attacker.baguetteSwing) attacker.baguetteSwing = false;
   emit(state, 'combat_event', {
     event: 'hit', attackerId: attacker.playerId || attacker.id,
     targetId: target.playerId || target.id, attackType: type,
@@ -252,7 +256,8 @@ function stepProjectiles(state, dt) {
   state.areaEffects = state.areaEffects.filter(a=>a.life>0);
   state.clones = state.clones.filter(c => { c.life -= dt*60; return c.life>0 && c.hp>0; });
 }
-\nfunction advanceCampaign(state) {
+
+function advanceCampaign(state) {
   if (state.mode !== 'teams' || !state.enemies.length || state.enemies[0].hp > 0) return;
   const previous = state.enemies[0];
   if (state.level >= BOSS_LEVELS.length) {
@@ -305,7 +310,8 @@ export function stepGameState(state, dt = 1 / TICK_RATE, now = Date.now()) {
   const frames = dt * 60;
   for (const player of Object.values(state.players)) {
     player.cooldown = Math.max(0, player.cooldown - frames);
-    player.specialCooldown = Math.max(0, player.specialCooldown - frames);\n    player.mbappeTimer = Math.max(0, (player.mbappeTimer || 0) - frames);
+    player.specialCooldown = Math.max(0, player.specialCooldown - frames);
+    player.mbappeTimer = Math.max(0, (player.mbappeTimer || 0) - frames);
     player.stun = Math.max(0, player.stun - frames);
     player.vx = player.input.moveX * (player.mbappeTimer > 0 ? 612 : 204);
     if (player.input.actions.includes('jump') && player.grounded) { player.vy = 650; player.grounded = false; }
@@ -326,7 +332,8 @@ export function stepGameState(state, dt = 1 / TICK_RATE, now = Date.now()) {
       stepAttack(state, player, targets);
     }
   }
-  stepProjectiles(state, dt);\n  for (const enemy of state.enemies) {
+  stepProjectiles(state, dt);
+  for (const enemy of state.enemies) {
     enemy.cooldown = Math.max(0, enemy.cooldown - frames);
     enemy.stun = Math.max(0, enemy.stun - frames);
     if (enemy.knockback) { enemy.x = clamp(enemy.x + enemy.knockback * frames, 0, 1200); enemy.knockback *= Math.pow(.82, frames); }
