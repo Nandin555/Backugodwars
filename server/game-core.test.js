@@ -162,6 +162,21 @@ test('Basile special creates two shared clones with original HP and lifetime', (
   assert.deepEqual(state.clones.map(c=>c.life),[597,597]);
 });
 
+test('Basile clones autonomously approach and attack the shared co-op boss', () => {
+  const roster = [{ profile_id: 'player-a', character: 'basile' }, { profile_id: 'player-b', character: 'backu' }];
+  const state = createGameState({ matchId: 'basile-clone-ai', mode: 'teams', members: roster });
+  state.players['player-a'].x = 220;
+  state.enemies[0].x = 500;
+  applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'basile-clone-ai', seq: 1, input: { action: 'special' } });
+  stepGameState(state, 1 / 20);
+  const initialBossHp = state.enemies[0].hp;
+  for (let i = 0; i < 180; i++) stepGameState(state, 1 / 20);
+  assert.equal(state.clones.length, 2);
+  assert.ok(state.clones.some(clone => clone.attack || clone.x > 300));
+  assert.ok(state.enemies[0].hp < initialBossHp);
+  assert.equal(createSnapshot(state).clones.length, 2);
+});
+
 test('Hussein special activates the original 300-frame speed boost', () => {
   const roster=[{profile_id:'player-a',character:'hussein'},{profile_id:'player-b',character:'backu'}];
   const state=createGameState({matchId:'special-hussein',mode:'duel',members:roster});
