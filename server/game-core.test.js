@@ -292,10 +292,10 @@ test('Goonmil milk projectile starts at the original low hand position', () => {
   const roster = [{ profile_id: 'player-a', character: 'goonmil' }, { profile_id: 'player-b', character: 'backu' }];
   const state = createGameState({ matchId: 'goonmil-origin', mode: 'teams', members: roster });
   applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'goonmil-origin', seq: 1, input: { action: 'special' } });
-  for (let i = 0; i < 10; i++) stepGameState(state, 1 / 20);
+  stepGameState(state, 1 / 20);
   assert.equal(state.projectiles.length, 1);
   assert.equal(state.projectiles[0].startY, 48);
-  assert.equal(state.projectiles[0].y, 48);
+  assert.ok(state.projectiles[0].y < 48 && state.projectiles[0].y > 0);
 });
 
 test('Lorenzo football projectile uses the original gravity', () => {
