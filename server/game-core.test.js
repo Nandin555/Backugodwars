@@ -55,6 +55,16 @@ test('server resolves a box hit and applies authoritative damage once', () => {
   assert.equal(state.lastCombatEvents.filter(e => e.type === 'combat_event' && e.event === 'hit').length, 1);
 });
 
+test('server does not fake character-specific specials as generic damage', () => {
+  const state = createGameState({ matchId: 'combat-special', mode: 'duel', members });
+  state.players['player-a'].x = 300;
+  state.players['player-b'].x = 350;
+  applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'combat-special', seq: 1, input: { action: 'special' } });
+  stepGameState(state, 1 / 20);
+  assert.equal(state.players['player-b'].hp, 150);
+  assert.ok(state.lastCombatEvents.some(e => e.type === 'special_unavailable'));
+});
+
 test('server preserves double damage for jump-kicks', () => {
   const state = createGameState({ matchId: 'combat-jumpkick', mode: 'duel', members });
   const attacker = state.players['player-a'];
