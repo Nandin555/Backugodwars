@@ -157,7 +157,7 @@ app.post('/api/lobbies/:id/start', auth, async (req, res) => {
     return res.status(500).json({ error: 'LOBBY_START_FAILED' });
   }
   const lobby = await getLobby(req.params.id);
-  if (lobby?.match_id) ensureMatchRuntime(lobby);
+  if (lobby?.match_id) await ensureMatchRuntime(lobby);
   await publishLobby(req.params.id, 'match_started', { match: data.match });
   res.json({ ok: true, lobby, match: data.match });
 });
@@ -329,14 +329,79 @@ app.get('/api/leaderboard',auth,async(req,res)=>{
 });
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+const matchLobbyIds = new Map();
+const matchPersistInFlight = new Set();
+async function persistMatchState(state, force = false) {
+  const lobbyId = matchLobbyIds.get(state.matchId);
+  if (!lobbyId || (!force && state.status === 'running' && state.tick % 20 !== 0) || matchPersistInFlight.has(state.matchId)) return;
+  matchPersistInFlight.add(state.matchId);
+  try {
+    const persistedState = JSON.parse(JSON.stringify(state));
+    const { error } = await admin.from('match_states').upsert({
+      match_id: state.matchId,
+      lobby_id: lobbyId,
+      state: persistedState,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'match_id' });
+    if (error) console.error('Match state persistence failed:', error.message);
+  } catch (error) {
+    console.error('Match state persistence failed:', error?.message || error);
+  } finally {
+    matchPersistInFlight.delete(state.matchId);
+  }
+}
 const matchManager = new MatchManager({ onSnapshot(state) {
   const payload = JSON.stringify(createSnapshot(state));
   for (const client of wss.clients) if (client.readyState === WebSocket.OPEN && client.matchId === state.matchId) client.send(payload);
+  if (state.status !== 'running' || state.tick % 20 === 0) {
+    void persistMatchState(state, state.status !== 'running');
+    if (state.status !== 'running') {
+      const lobbyId = matchLobbyIds.get(state.matchId);
+      if (lobbyId) void admin.from('lobbies').update({ status: 'closed' }).eq('id', lobbyId).eq('status', 'playing');
+    }
+  }
 } });
-function ensureMatchRuntime(lobby) {
+async function ensureMatchRuntime(lobby) {
   if (!lobby?.match_id || !Array.isArray(lobby.lobby_members) || !lobby.lobby_members.length) return null;
   const members = lobby.lobby_members.map(m => ({ profile_id: m.profile_id, character: m.character }));
-  return matchManager.getOrCreate({ matchId: lobby.match_id, mode: lobby.mode, seed: lobby.match_seed, members });
+  matchLobbyIds.set(lobby.match_id, lobby.id);
+  const existing = matchManager.get(lobby.match_id);
+  if (existing) return existing;
+  const { data: saved, error } = await admin.from('match_states')
+    .select('state,updated_at').eq('match_id', lobby.match_id).maybeSingle();
+  if (error) throw error;
+  let initialState = null;
+  if (saved) {
+    const age = Date.now() - new Date(saved.updated_at).getTime();
+    const savedPlayers = saved.state?.players;
+    const validRoster = savedPlayers && Object.keys(savedPlayers).length === members.length &&
+      members.every(member => savedPlayers[member.profile_id]?.character === member.character);
+    if (!Number.isFinite(age) || age > 24 * 60 * 60 * 1000 || saved.state?.status !== 'running' ||
+        saved.state?.matchId !== lobby.match_id || saved.state?.mode !== lobby.mode || !validRoster) {
+      await admin.from('lobbies').update({ status: 'closed' }).eq('id', lobby.id).eq('status', 'playing');
+      return null;
+    }
+    initialState = saved.state;
+  }
+  const state = matchManager.getOrCreate({
+    matchId: lobby.match_id, mode: lobby.mode, seed: lobby.match_seed, members, initialState
+  });
+  await persistMatchState(state, true);
+  return state;
+}
+async function restoreActiveMatches() {
+  const { data, error } = await admin.from('lobbies')
+    .select('id,match_id,match_seed,mode,status,lobby_members(profile_id,character)')
+    .eq('status', 'playing').not('match_id', 'is', null).limit(100);
+  if (error) throw error;
+  for (const lobby of data || []) {
+    try {
+      const state = await ensureMatchRuntime(lobby);
+      if (state) console.log('Restored active match:', state.matchId, 'at tick', state.tick);
+    } catch (error) {
+      console.error('Active match restore failed:', lobby.match_id, error?.message || error);
+    }
+  }
 }
 wss.on('connection', socket => {
   socket.isAlive = true;
@@ -379,7 +444,7 @@ wss.on('connection', socket => {
           admin.from('lobbies').select('id,match_id,match_seed,mode,status,lobby_members(profile_id,character)').eq('id', lobbyId).maybeSingle()
         ]);
         if (!member || !lobby || lobby.match_id !== matchId) return socket.send(JSON.stringify({ type: 'match_error', error: 'NOT_MATCH_MEMBER', matchId, seq: 0 }));
-        const state = ensureMatchRuntime(lobby);
+        const state = await ensureMatchRuntime(lobby);
         if (!state) return socket.send(JSON.stringify({ type: 'match_error', error: 'MATCH_NOT_INITIALIZED', matchId, seq: 0 }));
         socket.lobbyId = lobbyId;
         socket.matchId = matchId;
@@ -423,4 +488,19 @@ const heartbeat = setInterval(() => {
 }, 25000);
 wss.on('close', () => { clearInterval(heartbeat); matchManager.close(); });
 const port = Number(process.env.PORT || 10000);
-server.listen(port, '0.0.0.0', () => console.log(`Legends Arena server listening on ${port}`));
+server.listen(port, '0.0.0.0', () => {
+  console.log(`Legends Arena server listening on ${port}`);
+  restoreActiveMatches().catch(error => console.error('Startup match recovery failed:', error?.message || error));
+});
+let shuttingDown = false;
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`Legends Arena shutting down (${signal}); saving active matches`);
+  await Promise.allSettled([...matchManager.matches.values()].map(state => persistMatchState(state, true)));
+  matchManager.close();
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 5000).unref();
+}
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));
