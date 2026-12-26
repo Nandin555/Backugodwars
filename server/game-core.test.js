@@ -44,6 +44,61 @@ test('manager prevents duplicate match instances and supports reconnect state', 
   manager.close();
 });
 
+test('server resolves a box hit and applies authoritative damage once', () => {
+  const state = createGameState({ matchId: 'combat-box', mode: 'duel', members });
+  state.players['player-a'].x = 300;
+  state.players['player-b'].x = 350;
+  assert.equal(applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'combat-box', seq: 1, input: { moveX: 0, action: 'box' } }).ok, true);
+  for (let i = 0; i < 16; i++) stepGameState(state, 1 / 60, 2000 + i);
+  assert.equal(state.players['player-b'].hp, 141);
+  assert.equal(state.players['player-b'].stun > 0, true);
+  assert.equal(state.lastCombatEvents.filter(e => e.type === 'combat_event' && e.event === 'hit').length, 1);
+});
+
+test('server rejects an out-of-range attack without changing HP', () => {
+  const state = createGameState({ matchId: 'combat-range', mode: 'duel', members });
+  state.players['player-a'].x = 100;
+  state.players['player-b'].x = 500;
+  applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'combat-range', seq: 1, input: { action: 'kick' } });
+  for (let i = 0; i < 20; i++) stepGameState(state, 1 / 60);
+  assert.equal(state.players['player-b'].hp, 150);
+});
+
+test('co-op match has one shared boss and server-owned boss damage', () => {
+  const state = createGameState({ matchId: 'combat-coop', mode: 'teams', members });
+  assert.equal(state.enemies.length, 1);
+  const boss = state.enemies[0];
+  state.players['player-a'].x = 840;
+  boss.x = 890;
+  applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'combat-coop', seq: 1, input: { action: 'kick' } });
+  for (let i = 0; i < 20; i++) stepGameState(state, 1 / 60);
+  assert.ok(boss.hp < boss.maxHp);
+  assert.equal(createSnapshot(state).enemies.length, 1);
+});
+
+test('boss defeat advances the shared campaign and heals all players', () => {
+  const state = createGameState({ matchId: 'combat-level', mode: 'teams', members });
+  state.players['player-a'].hp = 80;
+  state.players['player-b'].hp = 90;
+  state.enemies[0].hp = 0;
+  stepGameState(state, 1 / 20);
+  assert.equal(state.level, 2);
+  assert.equal(state.enemies[0].kind, 'michelus');
+  assert.equal(state.players['player-a'].hp, 120);
+  assert.equal(state.players['player-b'].hp, 130);
+});
+
+test('defeated duel player cannot keep attacking and match finishes', () => {
+  const state = createGameState({ matchId: 'combat-finish', mode: 'duel', members });
+  state.players['player-b'].hp = 1;
+  state.players['player-a'].x = 300;
+  state.players['player-b'].x = 350;
+  applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'combat-finish', seq: 1, input: { action: 'kick' } });
+  for (let i = 0; i < 20; i++) stepGameState(state, 1 / 60);
+  assert.equal(state.players['player-b'].hp, 0);
+  assert.equal(state.status, 'finished');
+});
+
 test('server tick simulates jump input and returns player to the ground', () => {
   const state = createGameState({ matchId: 'match-jump', members });
   assert.equal(applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'match-jump', seq: 1, input: { moveX: 0, action: 'jump' } }).ok, true);
