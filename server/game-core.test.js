@@ -44,6 +44,40 @@ test('manager prevents duplicate match instances and supports reconnect state', 
   manager.close();
 });
 
+test('manager restores persisted combat state and clears stale player input', () => {
+  const original = createGameState({ matchId: 'match-restore', mode: 'teams', members, seed: 91 });
+  original.tick = 240;
+  original.players['player-a'].x = 735;
+  original.players['player-a'].hp = 83;
+  original.players['player-a'].input = { moveX: 1, moveY: 0, actions: ['kick'] };
+  original.players['player-a'].connected = true;
+  original.enemies[0].hp = 177;
+  const persisted = JSON.parse(JSON.stringify(original));
+  const manager = new MatchManager();
+  const restored = manager.getOrCreate({
+    matchId: 'match-restore', mode: 'teams', seed: 91, members,
+    initialState: persisted
+  });
+  assert.equal(restored.tick, 240);
+  assert.equal(restored.players['player-a'].x, 735);
+  assert.equal(restored.players['player-a'].hp, 83);
+  assert.equal(restored.enemies[0].hp, 177);
+  assert.deepEqual(restored.players['player-a'].input, { moveX: 0, moveY: 0, actions: [] });
+  assert.equal(restored.players['player-a'].connected, false);
+  manager.close();
+});
+
+test('manager rejects a persisted state belonging to a different match', () => {
+  const persisted = createGameState({ matchId: 'another-match', mode: 'duel', members });
+  const manager = new MatchManager();
+  const state = manager.getOrCreate({
+    matchId: 'match-new', mode: 'duel', members, initialState: persisted
+  });
+  assert.equal(state.matchId, 'match-new');
+  assert.equal(state.tick, 0);
+  manager.close();
+});
+
 test('server resolves a box hit and applies authoritative damage once', () => {
   const state = createGameState({ matchId: 'combat-box', mode: 'duel', members });
   state.players['player-a'].x = 300;
