@@ -96,9 +96,10 @@ app.post('/api/lobbies', auth, async (req, res) => {
     res.status(201).json({ lobby: await getLobby(id), inviteCode });
   } catch (e) { res.status(500).json({ error: 'LOBBY_CREATE_FAILED', detail: e.message }); }
 });
+const PLAYABLE_CHARACTERS = new Set(['backu', 'goldenBacku', 'basile', 'mischa', 'goonmil', 'lorenzo', 'wojciech', 'hussein', 'timo']);
 function safeCharacter(value) {
   const v = String(value || 'backu');
-  return /^[a-zA-Z0-9_-]{2,32}$/.test(v) ? v : 'backu';
+  return PLAYABLE_CHARACTERS.has(v) ? v : 'backu';
 }
 app.post('/api/lobbies/join-by-code', auth, async (req, res) => {
   const code = String(req.body?.code || '').trim().toUpperCase();
