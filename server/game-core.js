@@ -274,6 +274,7 @@ function stepProjectiles(state, dt) {
 function advanceCampaign(state) {
   if (state.mode !== 'teams' || !state.enemies.length || state.enemies[0].hp > 0) return;
   const previous = state.enemies[0];
+  if (!previous.defeated) { previous.defeated = true; emit(state, 'boss_defeated', { bossId: previous.id, boss: previous.kind, level: state.level }); }
   if (state.level >= BOSS_LEVELS.length) {
     state.status = 'finished';
     emit(state, 'match_finished', { result: 'win', level: state.level });
@@ -288,7 +289,7 @@ function advanceCampaign(state) {
     stun: 0, knockback: 0, phase: 1, defeated: false
   }];
   for (const player of Object.values(state.players)) player.hp = Math.min(player.maxHp, player.hp + (state.level === 5 ? 55 : 40));
-  emit(state, 'boss_phase', { level: state.level, boss: next.kind, previousBoss: previous.kind });
+  emit(state, 'level_advanced', { level: state.level, bossId: state.enemies[0].id, boss: next.kind, previousBoss: previous.kind });
 }
 function stepAttack(state, attacker, targets, bossAttacker = false) {
   if (!attacker.attack) return;
@@ -496,7 +497,7 @@ export function createSnapshot(state) {
     enemies: state.enemies.map(e => ({
       id: e.id, kind: e.kind, level: e.level, x: e.x, y: e.y,
       hp: e.hp, maxHp: e.maxHp, facing: e.facing, attack: e.attack,
-      phase: e.phase, stun: e.stun, targetId: e.targetId, hagridPhase: e.hagridPhase, hagridTimer: e.hagridTimer, cooldown: e.cooldown, specialCooldown: e.specialCooldown, aiState: e.aiState
+      phase: e.phase, stun: e.stun, targetId: e.targetId, hagridPhase: e.hagridPhase, hagridTimer: e.hagridTimer, hagridDir: e.hagridDir, cooldown: e.cooldown, specialCooldown: e.specialCooldown, aiState: e.aiState
     })),
     projectiles: state.projectiles, areaEffects: state.areaEffects, clones: state.clones, events: state.lastCombatEvents
   };
