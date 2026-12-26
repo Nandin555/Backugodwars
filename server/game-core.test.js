@@ -55,6 +55,17 @@ test('server resolves a box hit and applies authoritative damage once', () => {
   assert.equal(state.lastCombatEvents.filter(e => e.type === 'combat_event' && e.event === 'hit').length, 1);
 });
 
+test('server preserves double damage for jump-kicks', () => {
+  const state = createGameState({ matchId: 'combat-jumpkick', mode: 'duel', members });
+  const attacker = state.players['player-a'];
+  attacker.x = 300; attacker.y = 40; attacker.grounded = false;
+  state.players['player-b'].x = 350;
+  applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'combat-jumpkick', seq: 1, input: { action: 'kick' } });
+  for (let i = 0; i < 20; i++) stepGameState(state, 1 / 60);
+  assert.equal(attacker.attack?.type, 'jump_kick');
+  assert.equal(state.players['player-b'].hp, 116);
+});
+
 test('server rejects an out-of-range attack without changing HP', () => {
   const state = createGameState({ matchId: 'combat-range', mode: 'duel', members });
   state.players['player-a'].x = 100;
