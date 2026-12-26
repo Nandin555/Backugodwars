@@ -44,7 +44,7 @@ export function createGameState({ matchId, mode = 'duel', seed = 1, members = []
       x: 220 + Object.keys(players).length * 180, y: 0, vx: 0, vy: 0,
       hp, maxHp: hp, facing: 1, grounded: true,
       input: { moveX: 0, moveY: 0, actions: [] }, lastInputSeq: 0,
-      connected: false, attack: null, cooldown: 0, specialCooldown: 0,
+      connected: false, attack: null, cooldown: 0, specialCooldown: 0, baguetteReady: false, baguetteSwing: false, mbappeTimer: 0,
       stun: 0, knockback: 0, defeated: false
     };
   }
@@ -94,10 +94,7 @@ function emit(state, type, data = {}) {
 }
 function beginAttack(state, fighter, type, isBoss = false) {
   if (fighter.hp <= 0 || fighter.stun > 0 || fighter.attack || fighter.cooldown > 0) return false;
-  if (type === 'special') {
-    emit(state, 'special_unavailable', { ownerId: fighter.playerId || null, character: fighter.character || fighter.kind });
-    return false;
-  }
+  if (type === 'special') return activateSpecial(state, fighter);
   const kind = fighter.character || fighter.kind;
   if (kind === 'timo' && fighter.baguetteReady && type === 'box') {
     fighter.baguetteReady = false;
