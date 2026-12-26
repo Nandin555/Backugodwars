@@ -51,10 +51,10 @@ export function createGameState({ matchId, mode = 'duel', seed = 1, members = []
   const cooperative = mode === 'teams';
   const firstBoss = cooperative ? BOSS_LEVELS[0] : null;
   const enemies = firstBoss ? [{
-    id: randomUUID(), kind: firstBoss.kind, level: 1,
+    id: randomUUID(), kind: firstBoss.kind, level: 1, targetId: null, aiDecision: 0, aiState: 'approach', hagridPhase: '', hagridTimer: 0, rollHitTargets: [], hagridSpellTargets: [],
     x: 900, y: 0, vx: 0, vy: 0, hp: firstBoss.hp, maxHp: firstBoss.hp,
     facing: -1, attack: null, cooldown: 0, specialCooldown: 0,
-    stun: 0, knockback: 0, phase: 1, defeated: false
+    stun: 0, knockback: 0, phase: 1, defeated: false, targetId: null, aiDecision: 0, aiState: 'approach', specialCooldown: 0, hagridPhase: '', hagridTimer: 0, rollHitTargets: [], hagridSpellTargets: []
   }] : [];
   return {
     matchId, mode, seed: Number.isFinite(Number(seed)) ? Number(seed) : 1,
@@ -268,7 +268,7 @@ function advanceCampaign(state) {
   state.level += 1;
   const next = BOSS_LEVELS[state.level - 1];
   state.enemies = [{
-    id: randomUUID(), kind: next.kind, level: state.level,
+    id: randomUUID(), kind: next.kind, level: state.level, targetId: null, aiDecision: 0, aiState: 'approach', hagridPhase: '', hagridTimer: 0, rollHitTargets: [], hagridSpellTargets: [],
     x: 900, y: 0, vx: 0, vy: 0, hp: next.hp, maxHp: next.hp,
     facing: -1, attack: null, cooldown: 0, specialCooldown: 0,
     stun: 0, knockback: 0, phase: 1, defeated: false
@@ -291,19 +291,127 @@ function stepAttack(state, attacker, targets, bossAttacker = false) {
   }
   if (attacker.attack.frame >= attacker.attack.duration) attacker.attack = null;
 }
-function stepBossAI(state, boss, dt) {
-  const living = Object.values(state.players).filter(p => p.hp > 0);
-  if (!living.length) return;
-  const target = living.reduce((best, p) => !best || Math.abs(p.x - boss.x) < Math.abs(best.x - boss.x) ? p : best, null);
-  const dx = target.x - boss.x, distance = Math.abs(dx);
-  boss.facing = dx >= 0 ? 1 : -1;
-  if (!boss.attack && boss.cooldown <= 0 && boss.stun <= 0) {
-    if (distance > 82) boss.x += Math.sign(dx) * 2.9 * 3;
-    else beginAttack(state, boss, distance < 72 ? 'box' : 'kick', true);
+function chooseBossTarget(state, boss) {
+  const living = Object.values(state.players).filter(p => p.hp > 0 && !p.defeated);
+  if (!living.length) return null;
+  const current = living.find(p => p.playerId === boss.targetId);
+  const nearest = living.reduce((best, p) => !best || Math.abs(p.x - boss.x) < Math.abs(best.x - boss.x) ? p : best, null);
+  const target = current && Math.abs(current.x - boss.x) <= Math.abs(nearest.x - boss.x) + 150 ? current : nearest;
+  if (boss.targetId !== target.playerId) {
+    boss.targetId = target.playerId;
+    emit(state, 'boss_target_changed', { bossId: boss.id, targetId: target.playerId });
   }
-  if (boss.attack) stepAttack(state, boss, living, true);
-  if (boss.hp / boss.maxHp <= .65 && boss.phase < 2) { boss.phase = 2; boss.cooldown = 0; emit(state, 'boss_phase', { level: state.level, phase: 2, boss: boss.kind }); }
-  if (boss.hp / boss.maxHp <= .30 && boss.phase < 3) { boss.phase = 3; boss.cooldown = 0; emit(state, 'boss_phase', { level: state.level, phase: 3, boss: boss.kind }); }
+  return target;
+}
+function bossProjectile(state, boss, target, type) {
+  const data = type === 'formula'
+    ? { vx: 4.4, vy: 2.2, damage: 16, stun: 12, knockback: 4, gravity: .015 }
+    : type === 'fruit'
+      ? { vx: 4.4, vy: 5.5, damage: 11, stun: 12, knockback: 4, gravity: .12 }
+      : { vx: 5.2, vy: 2.2, damage: 21, stun: 22, knockback: 8, gravity: .12 };
+  state.projectiles.push({
+    id: randomUUID(), fromBoss: true, ownerId: null, ownerEntityId: boss.id,
+    targetId: target.playerId, character: boss.kind, type,
+    x: boss.x + boss.facing * 30, y: 105,
+    vx: boss.facing * data.vx, vy: data.vy, gravity: data.gravity,
+    damage: data.damage, stun: data.stun, knockback: data.knockback,
+    age: 0, hit: false, life: 150
+  });
+  emit(state, 'enemy_special', { bossId: boss.id, boss: boss.kind, targetId: target.playerId, projectileId: state.projectiles.at(-1).id, projectileType: type });
+}
+function stepHagridAI(state, boss, target, frames) {
+  const dx = target.x - boss.x, distance = Math.abs(dx);
+  if (!boss.hagridPhase && boss.specialCooldown <= 0 && distance > 105 && distance < 440) {
+    if (distance > 190 && (state.tick % 100) < 55) {
+      boss.hagridPhase = 'spellCharge'; boss.hagridTimer = 54; boss.hagridSpellTargets = [];
+      emit(state, 'enemy_special', { bossId: boss.id, boss: 'hagrid', ability: 'spell_charge' });
+    } else {
+      boss.hagridPhase = 'charge'; boss.hagridTimer = 48; boss.hagridDir = boss.facing; boss.rollHitTargets = [];
+      emit(state, 'enemy_special', { bossId: boss.id, boss: 'hagrid', ability: 'roll_charge' });
+    }
+    boss.specialCooldown = 430; boss.cooldown = 58; boss.aiDecision = 58;
+  }
+  if (boss.hagridPhase === 'spellCharge') {
+    boss.hagridTimer -= frames;
+    if (boss.hagridTimer <= 0) {
+      boss.hagridPhase = 'spellBurst'; boss.hagridTimer = 22;
+      for (const player of Object.values(state.players)) {
+        if (player.hp <= 0 || (boss.hagridSpellTargets || []).includes(player.playerId)) continue;
+        if (Math.abs(player.x - boss.x) < 430 && Math.abs(player.y - boss.y) < 120) {
+          boss.hagridSpellTargets.push(player.playerId);
+          applyDirectDamage(state, boss, player, 30, 15, 'hagrid_spell');
+          player.knockback += Math.sign(player.x - boss.x || boss.facing) * 5;
+        }
+      }
+      emit(state, 'enemy_attack', { bossId: boss.id, boss: 'hagrid', attack: 'spell_burst' });
+    }
+  } else if (boss.hagridPhase === 'spellBurst') {
+    boss.hagridTimer -= frames;
+    if (boss.hagridTimer <= 0) { boss.hagridPhase = 'spellRecover'; boss.hagridTimer = 38; }
+  } else if (boss.hagridPhase === 'spellRecover' || boss.hagridPhase === 'recover') {
+    boss.hagridTimer -= frames;
+    if (boss.hagridTimer <= 0) { boss.hagridPhase = ''; boss.cooldown = 22; boss.aiDecision = 12; }
+  } else if (boss.hagridPhase === 'charge') {
+    boss.hagridTimer -= frames;
+    if (boss.hagridTimer <= 0) {
+      boss.hagridPhase = 'roll'; boss.hagridTimer = 48; boss.rollHitTargets = [];
+      emit(state, 'enemy_attack', { bossId: boss.id, boss: 'hagrid', attack: 'roll' });
+    }
+  } else if (boss.hagridPhase === 'roll') {
+    boss.hagridTimer -= frames;
+    boss.x = clamp(boss.x + boss.hagridDir * 6.3 * frames, 60, 1140);
+    for (const player of Object.values(state.players)) {
+      if (player.hp <= 0 || (boss.rollHitTargets || []).includes(player.playerId)) continue;
+      if (Math.abs(player.x - boss.x) < 58 && Math.abs(player.y - boss.y) < 48) {
+        boss.rollHitTargets.push(player.playerId);
+        applyDirectDamage(state, boss, player, 29, 12, 'hagrid_roll');
+        player.knockback += boss.hagridDir * 4.5;
+      }
+    }
+    if (boss.x <= 60 || boss.x >= 1140) boss.hagridTimer = 0;
+    if (boss.hagridTimer <= 0) { boss.hagridPhase = 'recover'; boss.hagridTimer = 42; }
+  }
+  if (boss.hagridPhase) return true;
+  return false;
+}
+function stepBossAI(state, boss, dt) {
+  const target = chooseBossTarget(state, boss);
+  if (!target || boss.hp <= 0) return;
+  const dx = target.x - boss.x, distance = Math.abs(dx), dir = dx >= 0 ? 1 : -1;
+  boss.facing = dir;
+  boss.aiDecision = Math.max(0, (boss.aiDecision || 0) - dt * 60);
+  boss.specialCooldown = Math.max(0, boss.specialCooldown || 0);
+  if (boss.stun > 0) { boss.aiState = 'recover'; return; }
+  if (boss.kind === 'hagrid' && stepHagridAI(state, boss, target, dt * 60)) return;
+
+  const profiles = {
+    sahur: { range: 38, speed: 2.7, decision: 23, retreat: .7, specialRange: 45 },
+    michelus: { range: 76, speed: 2.9, decision: 18, retreat: .55, specialRange: 155 },
+    meienberger: { range: 74, speed: 2.9, decision: 18, retreat: .5, specialRange: 135 },
+    siegenthaler: { range: 74, speed: 2.9, decision: 18, retreat: .5, specialRange: 135 }
+  };
+  const cfg = profiles[boss.kind] || profiles.meienberger;
+  if (!boss.attack && boss.cooldown <= 0) {
+    if (distance > cfg.range + 12) boss.x = clamp(boss.x + dir * cfg.speed * 1.14 * dt * 60, 0, 1200);
+    else if (distance < cfg.range - 24) boss.x = clamp(boss.x - dir * cfg.retreat * dt * 60, 0, 1200);
+    else {
+      const useSpecial = boss.specialCooldown <= 0 && distance <= cfg.specialRange &&
+        (boss.kind === 'sahur' || boss.kind === 'michelus' || boss.kind === 'meienberger' || boss.kind === 'siegenthaler');
+      if (useSpecial && (boss.kind === 'meienberger' || boss.kind === 'siegenthaler')) {
+        const type = boss.kind === 'meienberger' ? (state.tick % 2 ? 'formula' : 'fruit') : 'cheese';
+        bossProjectile(state, boss, target, type);
+        boss.specialCooldown = 600;
+        boss.cooldown = boss.kind === 'michelus' ? 58 : 105;
+      } else {
+        const attackType = distance < cfg.range - 5 ? 'box' : 'kick';
+        beginAttack(state, boss, attackType, true);
+      }
+    }
+  }
+  if (boss.attack) stepAttack(state, boss, [target], true);
+  const ratio = boss.hp / boss.maxHp;
+  if (ratio <= .65 && boss.phase < 2) { boss.phase = 2; boss.cooldown = 0; emit(state, 'boss_phase_changed', { bossId: boss.id, level: state.level, phase: 2, boss: boss.kind }); }
+  if (ratio <= .30 && boss.phase < 3) { boss.phase = 3; boss.cooldown = 0; emit(state, 'boss_phase_changed', { bossId: boss.id, level: state.level, phase: 3, boss: boss.kind }); }
 }
 export function stepGameState(state, dt = 1 / TICK_RATE, now = Date.now()) {
   if (state.status !== 'running') return state;
