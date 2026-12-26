@@ -50,6 +50,7 @@ test('manager restores persisted combat state and clears stale player input', ()
   original.players['player-a'].x = 735;
   original.players['player-a'].hp = 83;
   original.players['player-a'].input = { moveX: 1, moveY: 0, actions: ['kick'] };
+  original.players['player-a'].lastInputSeq = 19;
   original.players['player-a'].connected = true;
   original.enemies[0].hp = 177;
   const persisted = JSON.parse(JSON.stringify(original));
@@ -64,6 +65,10 @@ test('manager restores persisted combat state and clears stale player input', ()
   assert.equal(restored.enemies[0].hp, 177);
   assert.deepEqual(restored.players['player-a'].input, { moveX: 0, moveY: 0, actions: [] });
   assert.equal(restored.players['player-a'].connected, false);
+  assert.equal(createSnapshot(restored).players.find(p => p.playerId === 'player-a').inputSeq, 19);
+  assert.equal(applyPlayerInput(restored, 'player-a', {
+    type: 'player_input', matchId: 'match-restore', seq: 20, input: { moveX: 0 }
+  }).ok, true);
   manager.close();
 });
 
