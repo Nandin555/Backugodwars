@@ -699,6 +699,13 @@ if(dead){ctx.save();ctx.font='bold 22px system-ui';ctx.textAlign='center';ctx.fi
 
 function drawChar(a){
 if(!a)return;
+// Keep malformed or incomplete network entities on-screen instead of letting NaN/zero scale hide them.
+if(!Number.isFinite(a.x))a.x=W*.5;
+if(!Number.isFinite(a.y))a.y=ground;
+if(typeof a.kind!=='string'||!a.kind)a.kind='backu';
+if(!Number.isFinite(a.hp))a.hp=150;
+if(!Number.isFinite(a.max)||a.max<=0)a.max=150;
+if(!Number.isFinite(a.dir)||a.dir===0)a.dir=1;
 const now=performance.now()*.001,active=a.attack>0,special=a.attackType==='l'&&active;
 const moving=Math.abs(a===hero?((keys.d?1:0)-(keys.a?1:0)):(a.aiVx||0))>.18||Math.abs(a.vy)>.5;
 const phase=now*10+(a.x*.025),stride=moving?Math.sin(phase):Math.sin(phase*.35)*.12;
@@ -823,7 +830,7 @@ function onlineJoinMatch(lobby,reconnect=false){
  ows.send(JSON.stringify({type:reconnect?'match_reconnect':'match_join',lobbyId:lobby.id,matchId:lobby.match_id}));
 }
 function onlineReceiveSnapshot(snapshot){
- if(!snapshot||snapshot.type!=='game_snapshot'||snapshot.matchId!==onlineMatch.matchId||!Number.isSafeInteger(snapshot.seq)||snapshot.seq<=onlineMatch.lastSeq)return;
+ if(!snapshot||snapshot.type!=='game_snapshot'||snapshot.matchId!==onlineMatch.matchId||!Number.isSafeInteger(snapshot.seq)||(onlineSnapshotCurrent&&snapshot.seq<=onlineMatch.lastSeq))return;
  const self=snapshot.players?.find(p=>p.playerId===oss?.user?.id);
  if(Number.isSafeInteger(self?.inputSeq))onlineInputSeq=Math.max(onlineInputSeq,self.inputSeq);
  if(onlineMatch.lastSeq>0&&snapshot.seq-onlineMatch.lastSeq>10&&wsAuthed&&ows?.readyState===WebSocket.OPEN)ows.send(JSON.stringify({type:'match_resync',lobbyId:onlineMatch.lobbyId,matchId:onlineMatch.matchId}));
@@ -961,7 +968,7 @@ function orender(l){
  else if(!host)reason='Nur der Host kann das Match vorbereiten.';
  else reason='Alle Startbedingungen sind erfüllt.';
  const matchInfo=l.status==='playing'
-  ?'<div class="online-status is-success">MATCH INITIALISIERT<br>Match-ID: '+oesc(l.match_id||'fehlt')+'<br>Startzeit: '+oesc(l.match_started_at||'nicht verfügbar')+'<br>Spieler: '+ms.length+' · gemeinsamer Seed: '+oesc(l.match_seed??'–')+'<br><small>Der Server hat für alle Clients dieselbe Match-ID, Spielerliste und Startkonfiguration gespeichert. Die synchronisierte Kampfsteuerung ist noch nicht Bestandteil dieser Version.</small></div>'
+  ?'<div class="online-status is-success">MATCH INITIALISIERT<br>Match-ID: '+oesc(l.match_id||'fehlt')+'<br>Startzeit: '+oesc(l.match_started_at||'nicht verfügbar')+'<br>Spieler: '+ms.length+' · gemeinsamer Seed: '+oesc(l.match_seed??'–')+'<br><small>Der Server hat für alle Clients dieselbe Match-ID, Spielerliste und Startkonfiguration gespeichert. Beide Spieler steuern ihre eigenen Figuren; der Server synchronisiert Bewegung, Angriffe und Lebenspunkte.</small></div>'
   :'';
  $('onlineLobby').innerHTML='<b>'+modeName+'</b><div class="online-code">CODE: '+oesc(l.invite_code)+'</div><div class="online-muted">'+(l.is_public?'Öffentlich':'Privat')+' · '+ms.length+(l.mode==='duel'?' / 2':' / 4')+' Spieler · '+(waiting?'LOBBY':'MATCH VORBEREITET')+'</div>'+rows+
  '<div class="online-actions">'+(waiting?'<button id="onlineCharacter">MEINEN CHARAKTER ÜBERNEHMEN</button><button id="onlineReady" '+(!me?'disabled':'')+'>'+(isReady(me||{})?'BEREIT · ÄNDERN':'BEREIT MELDEN')+'</button>':'')+
