@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer } from 'node:http';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { MatchManager, applyPlayerInput, createSnapshot } from './game-core.js';
 
 const required = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'];
 for (const key of required) if (!process.env[key]) throw new Error(`Missing environment variable: ${key}`);
@@ -155,8 +156,10 @@ app.post('/api/lobbies/:id/start', auth, async (req, res) => {
     if (code.includes('ALL_PLAYERS_MUST_BE_READY')) return res.status(409).json({ error: 'ALL_PLAYERS_MUST_BE_READY' });
     return res.status(500).json({ error: 'LOBBY_START_FAILED' });
   }
+  const lobby = await getLobby(req.params.id);
+  if (lobby?.match_id) ensureMatchRuntime(lobby);
   await publishLobby(req.params.id, 'match_started', { match: data.match });
-  res.json({ ok: true, lobby: await getLobby(req.params.id), match: data.match });
+  res.json({ ok: true, lobby, match: data.match });
 });
 app.post('/api/lobbies/:id/character', auth, async (req, res) => {
   const { data: lobby, error: lobbyError } = await admin.from('lobbies').select('status').eq('id', req.params.id).maybeSingle();
@@ -326,6 +329,15 @@ app.get('/api/leaderboard',auth,async(req,res)=>{
 });
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+const matchManager = new MatchManager({ onSnapshot(state) {
+  const payload = JSON.stringify(createSnapshot(state));
+  for (const client of wss.clients) if (client.readyState === WebSocket.OPEN && client.matchId === state.matchId) client.send(payload);
+} });
+function ensureMatchRuntime(lobby) {
+  if (!lobby?.match_id || !Array.isArray(lobby.lobby_members) || !lobby.lobby_members.length) return null;
+  const members = lobby.lobby_members.map(m => ({ profile_id: m.profile_id, character: m.character }));
+  return matchManager.getOrCreate({ matchId: lobby.match_id, mode: lobby.mode, seed: lobby.match_seed, members });
+}
 wss.on('connection', socket => {
   socket.isAlive = true;
   socket.on('pong', () => { socket.isAlive = true; });
@@ -358,8 +370,41 @@ wss.on('connection', socket => {
       } else if (msg.type === 'heartbeat') {
         await admin.from('player_presence').upsert({ user_id: socket.userId, status: socket.lobbyId ? 'lobby' : 'online', lobby_id: socket.lobbyId || null, last_seen: new Date().toISOString() }, { onConflict: 'user_id' });
         socket.send(JSON.stringify({ type: 'heartbeat_ack', at: Date.now() }));
+      } else if (msg.type === 'match_join' || msg.type === 'match_reconnect' || msg.type === 'match_resync') {
+        const lobbyId = String(msg.lobbyId || socket.lobbyId || '');
+        const matchId = String(msg.matchId || '');
+        if (!lobbyId || !matchId) return socket.send(JSON.stringify({ type: 'match_error', error: 'MATCH_ID_REQUIRED', matchId: matchId || null, seq: 0 }));
+        const [{ data: member }, { data: lobby }] = await Promise.all([
+          admin.from('lobby_members').select('profile_id').eq('lobby_id', lobbyId).eq('profile_id', socket.userId).maybeSingle(),
+          admin.from('lobbies').select('id,match_id,match_seed,mode,status,lobby_members(profile_id,character)').eq('id', lobbyId).maybeSingle()
+        ]);
+        if (!member || !lobby || lobby.match_id !== matchId) return socket.send(JSON.stringify({ type: 'match_error', error: 'NOT_MATCH_MEMBER', matchId, seq: 0 }));
+        const state = ensureMatchRuntime(lobby);
+        if (!state) return socket.send(JSON.stringify({ type: 'match_error', error: 'MATCH_NOT_INITIALIZED', matchId, seq: 0 }));
+        socket.lobbyId = lobbyId;
+        socket.matchId = matchId;
+        matchManager.markConnected(matchId, socket.userId, true);
+        socket.send(JSON.stringify({ type: 'match_joined', matchId, seq: state.tick, playerId: socket.userId, snapshot: createSnapshot(state) }));
+        for (const peer of wss.clients) if (peer !== socket && peer.readyState === WebSocket.OPEN && peer.matchId === matchId) peer.send(JSON.stringify({ type: 'game_event', event: 'player_connected', matchId, seq: state.tick, playerId: socket.userId, serverTime: Date.now() }));
+      } else if (msg.type === 'match_ready') {
+        if (!socket.matchId || msg.matchId !== socket.matchId) return socket.send(JSON.stringify({ type: 'match_error', error: 'NOT_IN_MATCH', matchId: msg.matchId || null, seq: 0 }));
+        socket.send(JSON.stringify({ type: 'match_ready_ack', matchId: socket.matchId, seq: matchManager.get(socket.matchId)?.tick || 0 }));
+      } else if (msg.type === 'match_start') {
+        if (!socket.lobbyId) return socket.send(JSON.stringify({ type: 'match_error', error: 'NOT_IN_LOBBY', matchId: msg.matchId || null, seq: 0 }));
+        const { data: lobby } = await admin.from('lobbies').select('host_id,match_id,match_seed,mode,status,lobby_members(profile_id,character)').eq('id', socket.lobbyId).maybeSingle();
+        if (!lobby || lobby.host_id !== socket.userId || lobby.match_id !== msg.matchId) return socket.send(JSON.stringify({ type: 'match_error', error: 'HOST_ONLY_OR_INVALID_MATCH', matchId: msg.matchId || null, seq: 0 }));
+        const state = ensureMatchRuntime(lobby);
+        if (!state) return socket.send(JSON.stringify({ type: 'match_error', error: 'MATCH_NOT_INITIALIZED', matchId: msg.matchId, seq: 0 }));
+        socket.matchId = state.matchId;
+        socket.send(JSON.stringify({ type: 'match_started', matchId: state.matchId, seq: state.tick, snapshot: createSnapshot(state) }));
+      } else if (msg.type === 'player_input') {
+        const state = socket.matchId && matchManager.get(socket.matchId);
+        if (!state || msg.matchId !== socket.matchId) return socket.send(JSON.stringify({ type: 'match_error', error: 'NOT_IN_MATCH', matchId: msg.matchId || null, seq: 0 }));
+        const result = applyPlayerInput(state, socket.userId, msg);
+        if (!result.ok) return socket.send(JSON.stringify({ type: 'match_error', error: result.error, matchId: state.matchId, seq: state.tick }));
+        socket.send(JSON.stringify({ type: 'player_input_ack', matchId: state.matchId, seq: msg.seq, serverTick: state.tick }));
       } else if (msg.type === 'match_input') {
-        // Transport only for the prototype. Ranked outcomes are NOT trusted or awarded here.
+        // Legacy transport is retained for older clients; it does not control authoritative state.
         if (!socket.lobbyId || !['move','jump','box','kick','special'].includes(msg.action))
           return socket.send(JSON.stringify({ type: 'error', error: 'INVALID_MATCH_INPUT' }));
         const payload = JSON.stringify({ type: 'match_input', from: socket.userId, action: msg.action, data: msg.data || {} });
@@ -367,7 +412,7 @@ wss.on('connection', socket => {
       }
     } catch (e) { socket.send(JSON.stringify({ type: 'error', error: 'SERVER_ERROR' })); }
   });
-  socket.on('close', async () => { clearTimeout(authTimeout); if(socket.userId){const stillOnline=[...wss.clients].some(c=>c!==socket&&c.userId===socket.userId&&c.readyState===WebSocket.OPEN);if(!stillOnline)await admin.from('player_presence').upsert({user_id:socket.userId,status:'offline',lobby_id:null,last_seen:new Date().toISOString()},{onConflict:'user_id'});} });
+  socket.on('close', async () => { clearTimeout(authTimeout); if (socket.matchId) { const stillInMatch = [...wss.clients].some(c => c !== socket && c.userId === socket.userId && c.matchId === socket.matchId && c.readyState === WebSocket.OPEN); if (!stillInMatch) matchManager.markConnected(socket.matchId, socket.userId, false); } if(socket.userId){const stillOnline=[...wss.clients].some(c=>c!==socket&&c.userId===socket.userId&&c.readyState===WebSocket.OPEN);if(!stillOnline)await admin.from('player_presence').upsert({user_id:socket.userId,status:'offline',lobby_id:null,last_seen:new Date().toISOString()},{onConflict:'user_id'});} });
 });
 const heartbeat = setInterval(() => {
   for (const socket of wss.clients) {
@@ -376,6 +421,6 @@ const heartbeat = setInterval(() => {
     socket.ping();
   }
 }, 25000);
-wss.on('close', () => clearInterval(heartbeat));
+wss.on('close', () => { clearInterval(heartbeat); matchManager.close(); });
 const port = Number(process.env.PORT || 10000);
 server.listen(port, '0.0.0.0', () => console.log(`Legends Arena server listening on ${port}`));
