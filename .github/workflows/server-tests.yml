@@ -7,6 +7,7 @@ on:
       - "server/index.js"
       - "server/game-core.js"
       - "server/game-core.test.js"
+      - "server/frontend-contract.test.js"
       - "server/package.json"
       - ".github/workflows/server-tests.yml"
   pull_request:
