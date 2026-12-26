@@ -717,7 +717,7 @@ ctx.fillStyle='#02061166';ctx.beginPath();ctx.ellipse(a.x,a.y-1,a.kind==='sahur'
 if(special||a.mbappeTimer>0){ctx.save();ctx.globalAlpha=special?.42:.55;ctx.strokeStyle=a.mbappeTimer>0?'#55aaff':special?(a.kind==='wojciech'?'#ff9b54':a.kind==='lorenzo'?'#ffe18a':'#65efff'):'#8fe8ff';ctx.lineWidth=a.mbappeTimer>0?3:special?4:5;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=a.mbappeTimer>0?18:special?24:12;ctx.beginPath();ctx.ellipse(a.x,a.y-64,a.kind==='sahur'?47:37,77,0,0,Math.PI*2);ctx.stroke();ctx.restore()}
 const runLean=Math.max(-.095,Math.min(.095,(a.visualVx||0)*(a.dir||1)*.018));
 const attackLean=active?(a.attackType==='k'||a.attackType==='q'?.045:a.attackType==='j'?.025:-.035):0;
-const tilt=a.hp<=0?-.72:(a.benommenTimer>0?Math.sin(now*9+a.x*.03)*.15:(moving?stride*.018+runLean:0)+attackLean);
+const tilt=a.hp<=0?0:(a.benommenTimer>0?Math.sin(now*9+a.x*.03)*.15:(moving?stride*.018+runLean:0)+attackLean);
 ctx.translate(a.x,a.y);ctx.rotate(tilt);ctx.scale(1+land*.065+squash*.35,1-land*.10-squash);
 ctx.translate(-a.x,-a.y);
 if(a.kind==='goldenBacku'){
