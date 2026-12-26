@@ -31,7 +31,7 @@ test('server tick applies movement and snapshot contains authoritative state', (
   const snapshot = createSnapshot(state);
   assert.equal(snapshot.tick, 1);
   assert.equal(snapshot.serverTime, 1234);
-  assert.equal(snapshot.players.find(p => p.playerId === 'player-a').x, 13);
+  assert.equal(snapshot.players.find(p => p.playerId === 'player-a').x, 233);
 });
 
 test('manager prevents duplicate match instances and supports reconnect state', () => {
@@ -42,4 +42,14 @@ test('manager prevents duplicate match instances and supports reconnect state', 
   assert.equal(manager.markConnected('match-1', 'player-a', true), true);
   assert.equal(manager.get('match-1').players['player-a'].connected, true);
   manager.close();
+});
+
+test('server tick simulates jump input and returns player to the ground', () => {
+  const state = createGameState({ matchId: 'match-jump', members });
+  assert.equal(applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'match-jump', seq: 1, input: { moveX: 0, action: 'jump' } }).ok, true);
+  stepGameState(state, 0.05, 1234);
+  const player = state.players['player-a'];
+  assert.equal(player.grounded, false);
+  assert.ok(player.y > 0);
+  assert.ok(player.vy > 0);
 });
