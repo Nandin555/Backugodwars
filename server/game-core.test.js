@@ -273,3 +273,35 @@ test('boss snapshot exposes shared target, phase and special state for reconnect
   assert.equal(snap.enemies[0].hagridPhase,'roll');
   assert.equal(snap.enemies[0].hagridTimer,20);
 });
+
+
+test('shared heart pickups spawn on the server and heal one third of max HP', () => {
+  const state = createGameState({ matchId: 'shared-heart', mode: 'teams', members, seed: 17 });
+  state.players['player-a'].hp = 60;
+  state.heartSpawnTimer = 1;
+  stepGameState(state, 1 / 60);
+  assert.equal(state.hearts.length, 1);
+  state.players['player-a'].x = state.hearts[0].x;
+  stepGameState(state, 1 / 60);
+  assert.equal(state.players['player-a'].hp, 110);
+  assert.equal(state.hearts.length, 0);
+  assert.ok(state.lastCombatEvents.some(e => e.type === 'heart_collected' && e.playerId === 'player-a' && e.healing === 50));
+});
+
+test('Goonmil milk projectile starts at the original low hand position', () => {
+  const roster = [{ profile_id: 'player-a', character: 'goonmil' }, { profile_id: 'player-b', character: 'backu' }];
+  const state = createGameState({ matchId: 'goonmil-origin', mode: 'teams', members: roster });
+  applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'goonmil-origin', seq: 1, input: { action: 'special' } });
+  for (let i = 0; i < 10; i++) stepGameState(state, 1 / 20);
+  assert.equal(state.projectiles.length, 1);
+  assert.equal(state.projectiles[0].startY, 48);
+  assert.equal(state.projectiles[0].y, 48);
+});
+
+test('Lorenzo football projectile uses the original gravity', () => {
+  const roster = [{ profile_id: 'player-a', character: 'lorenzo' }, { profile_id: 'player-b', character: 'backu' }];
+  const state = createGameState({ matchId: 'lorenzo-physics', mode: 'duel', members: roster });
+  applyPlayerInput(state, 'player-a', { type: 'player_input', matchId: 'lorenzo-physics', seq: 1, input: { action: 'special' } });
+  stepGameState(state, 1 / 60);
+  assert.ok(Math.abs(state.projectiles[0].vy - 7.06) < 0.001);
+});
