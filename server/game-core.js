@@ -271,6 +271,39 @@ function stepProjectiles(state, dt) {
   state.clones = state.clones.filter(c => { c.life -= dt*60; return c.life>0 && c.hp>0; });
 }
 
+function stepClones(state, dt) {
+  const frames = dt * 60;
+  const targets = state.mode === 'teams' ? state.enemies : Object.values(state.players);
+  for (const clone of state.clones) {
+    if (clone.hp <= 0 || clone.life <= 0) continue;
+    clone.cooldown = Math.max(0, (clone.cooldown || 0) - frames);
+    clone.stun = Math.max(0, (clone.stun || 0) - frames);
+    if (clone.knockback) {
+      clone.x = clamp(clone.x + clone.knockback * frames, 0, 1200);
+      clone.knockback *= Math.pow(.82, frames);
+      if (Math.abs(clone.knockback) < .12) clone.knockback = 0;
+    }
+    const owner = state.players[clone.ownerId];
+    const candidates = targets.filter(target => target.hp > 0 && !target.defeated &&
+      (state.mode === 'teams' || target.playerId !== clone.ownerId));
+    if (!owner || !candidates.length || clone.stun > 0) continue;
+    const target = candidates.reduce((best, item) =>
+      !best || Math.abs(item.x - clone.x) < Math.abs(best.x - clone.x) ? item : best, null);
+    const dx = target.x - clone.x;
+    clone.facing = dx >= 0 ? 1 : -1;
+    if (!clone.attack && clone.cooldown <= 0) {
+      if (Math.abs(dx) > 70) clone.x = clamp(clone.x + Math.sign(dx) * 2.8 * frames, 0, 1200);
+      else {
+        clone.attack = { type: 'box', frame: 0, duration: 25, hit: false };
+        clone.cooldown = 48;
+        emit(state, 'clone_attack_started', { cloneId: clone.id, ownerId: clone.ownerId, targetId: target.playerId || target.id });
+      }
+    }
+    if (clone.attack) stepAttack(state, clone, [target]);
+  }
+  state.clones = state.clones.filter(clone => clone.life > 0 && clone.hp > 0);
+}
+
 function randomUnit(state) {
   let x = state.rngState >>> 0;
   x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
@@ -492,6 +525,7 @@ export function stepGameState(state, dt = 1 / TICK_RATE, now = Date.now()) {
     }
   }
   stepProjectiles(state, dt);
+  stepClones(state, dt);
   stepHearts(state, frames);
   for (const enemy of state.enemies) {
     enemy.cooldown = Math.max(0, enemy.cooldown - frames);
@@ -530,7 +564,8 @@ export function createSnapshot(state) {
       hp: e.hp, maxHp: e.maxHp, facing: e.facing, attack: e.attack,
       phase: e.phase, stun: e.stun, targetId: e.targetId, hagridPhase: e.hagridPhase, hagridTimer: e.hagridTimer, hagridDir: e.hagridDir, cooldown: e.cooldown, specialCooldown: e.specialCooldown, aiState: e.aiState
     })),
-    projectiles: state.projectiles, areaEffects: state.areaEffects, clones: state.clones,
+    projectiles: state.projectiles, areaEffects: state.areaEffects,
+    clones: state.clones.map(c => ({ id:c.id, ownerId:c.ownerId, kind:c.kind, x:c.x, y:c.y, hp:c.hp, maxHp:c.maxHp, life:c.life, side:c.side, facing:c.facing, attack:c.attack, cooldown:c.cooldown, stun:c.stun, defeated:c.defeated })),
     hearts: state.hearts, events: state.lastCombatEvents
   };
 }
