@@ -83,7 +83,10 @@ function emit(state, type, data = {}) {
 }
 function beginAttack(state, fighter, type, isBoss = false) {
   if (fighter.hp <= 0 || fighter.stun > 0 || fighter.attack || fighter.cooldown > 0) return false;
-  if (type === 'special' && fighter.specialCooldown > 0) return false;
+  if (type === 'special') {
+    emit(state, 'special_unavailable', { ownerId: fighter.playerId || null, character: fighter.character || fighter.kind });
+    return false;
+  }
   const attackType = type === 'box' ? 'box' : type === 'kick' ? (fighter.y > 0 ? 'jump_kick' : 'kick') : 'special';
   const duration = attackType === 'box' ? 25 : attackType === 'jump_kick' ? 42 : attackType === 'kick' ? 34 : 150;
   fighter.attack = { type: attackType, frame: 0, duration, hit: false };
