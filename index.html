@@ -817,6 +817,7 @@ function onlineAuthError(error){
  const message=String(error?.message||'');
  const code=String(error?.code||error?.name||'');
  const combined=(message+' '+code).toLowerCase();
+ if(/no_session_returned/.test(combined))return 'Supabase hat keine Anmeldesitzung zurückgegeben. Die E-Mail-Bestätigung ist möglicherweise noch erforderlich.';
  if(/email_not_confirmed|email not confirmed|email.*not.*confirm/.test(combined))return 'Dein Konto ist noch nicht per E-Mail bestätigt. Die Supabase-Einstellung „Confirm email“ ist offenbar weiterhin aktiv oder dieses Konto wurde vorher nicht bestätigt.';
  if(/invalid_credentials|invalid login credentials|wrong password|user not found/.test(combined))return 'E-Mail-Adresse oder Passwort stimmt nicht. Prüfe die Schreibweise und das Passwort. Falls du dich erst registriert hast, wurde dein Konto möglicherweise noch nicht bestätigt.';
  if(/already registered|user already exists|user_already_exists/.test(combined))return 'Diese E-Mail-Adresse ist bereits registriert. Wechsle zu „Anmelden“.';
@@ -856,10 +857,10 @@ $('onlineAuthSubmit').onclick=async()=>{
   }else{
    const {data,error}=await osb.auth.signInWithPassword({email,password});
    if(error)throw error;
-   if(data.session){oss=data.session;await oafter();}
+   if(!data.session)throw new Error('NO_SESSION_RETURNED');oss=data.session;await oafter();
   }
  }catch(error){
-  ostatus(error?.message==='USERNAME_TAKEN'?'Dieser Spielername ist bereits vergeben. Bitte wähle einen anderen.':'Fehler: '+onlineAuthError(error));
+  const detail=error?.message==='USERNAME_TAKEN'?'Dieser Spielername ist bereits vergeben. Bitte wähle einen anderen.':error?.message==='NO_SESSION_RETURNED'?'Supabase hat keine Anmeldesitzung zurückgegeben. Prüfe die Einstellung „Confirm email“ im Supabase-Dashboard.':'Fehler: '+onlineAuthError(error);ostatus(detail,'error');
  }finally{
   onlineAuthBusy=false;submit.disabled=false;submit.removeAttribute('aria-busy');submit.textContent=original;
  }
