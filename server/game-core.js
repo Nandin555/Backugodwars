@@ -100,7 +100,8 @@ function damageFor(attacker, type, isBoss) {
     : kind === 'michelus' ? (type === 'special' ? 22 : type === 'kick' ? 16 : 10)
     : (type === 'special' ? 27 : type === 'kick' ? 17 : 9);
   if (isBoss) damage = Math.round(damage * 1.35);
-  if (type === 'jump_kick') damage *= 2;\n  if (kind === 'goldenBacku') damage *= 2;
+  if (type === 'jump_kick') damage *= 2;
+  if (kind === 'goldenBacku') damage *= 2;
   return damage;
 }
 function applyHit(state, attacker, target, type, bossAttacker = false) {
@@ -152,7 +153,8 @@ function stepAttack(state, attacker, targets, bossAttacker = false) {
   attacker.attack.frame += 1;
   const frame = attacker.attack.frame, type = attacker.attack.type;
   const active = type === 'box' ? frame >= 14 && frame <= 25
-    : type === 'jump_kick' ? frame >= 14 && frame <= 30\n    : type === 'kick' ? frame >= 10 && frame <= 22
+    : type === 'jump_kick' ? frame >= 14 && frame <= 30
+    : type === 'kick' ? frame >= 10 && frame <= 22
     : frame >= 36 && frame <= 95;
   if (active && !attacker.attack.hit) {
     for (const target of targets) {
