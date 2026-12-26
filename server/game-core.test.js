@@ -185,3 +185,91 @@ test('Goonmil creates one shared five-second milk puddle with original 10-point 
   assert.equal(state.players['player-a'].hp,110);
   assert.equal(state.enemies[0].hp,250);
 });
+
+test('co-op boss selects and changes a shared living target', () => {
+  const state=createGameState({matchId:'boss-targets',mode:'teams',members});
+  const boss=state.enemies[0];
+  boss.x=500;
+  state.players['player-a'].x=250;
+  state.players['player-b'].x=420;
+  stepGameState(state,1/20);
+  assert.equal(boss.targetId,'player-b');
+  state.players['player-a'].x=495;
+  stepGameState(state,1/20);
+  assert.equal(boss.targetId,'player-a');
+  assert.ok(state.lastCombatEvents.some(e=>e.type==='boss_target_changed'&&e.targetId==='player-a'));
+});
+
+test('boss phase transitions are authoritative and emitted once', () => {
+  const state=createGameState({matchId:'boss-phases',mode:'teams',members});
+  const boss=state.enemies[0];
+  boss.hp=160;
+  stepGameState(state,1/20);
+  assert.equal(boss.phase,2);
+  assert.equal(state.lastCombatEvents.filter(e=>e.type==='boss_phase_changed'&&e.phase===2).length,1);
+  boss.hp=70;
+  stepGameState(state,1/20);
+  assert.equal(boss.phase,3);
+  assert.equal(state.lastCombatEvents.filter(e=>e.type==='boss_phase_changed'&&e.phase===3).length,1);
+});
+
+test('Meienberger boss creates one server-owned formula or fruit projectile', () => {
+  const state=createGameState({matchId:'boss-meienberger',mode:'teams',members});
+  const boss=state.enemies[0];
+  boss.kind='meienberger';boss.x=300;boss.specialCooldown=0;
+  state.players['player-a'].x=380;
+  state.players['player-b'].x=900;
+  stepGameState(state,1/20);
+  assert.equal(state.projectiles.length,1);
+  assert.ok(['formula','fruit'].includes(state.projectiles[0].type));
+  assert.equal(state.projectiles[0].fromBoss,true);
+  assert.equal(state.projectiles[0].targetId,'player-a');
+});
+
+test('Hagrid roll is one shared attack and applies original 29 damage once per target', () => {
+  const state=createGameState({matchId:'boss-hagrid-roll',mode:'teams',members});
+  const boss=state.enemies[0];
+  boss.kind='hagrid';boss.x=300;boss.hagridPhase='roll';boss.hagridTimer=48;boss.hagridDir=1;
+  state.players['player-a'].x=330;state.players['player-b'].x=900;
+  stepGameState(state,1/20);
+  assert.equal(state.players['player-a'].hp,121);
+  assert.equal(state.lastCombatEvents.filter(e=>e.type==='combat_event'&&e.attackType==='hagrid_roll').length,1);
+  for(let i=0;i<3;i++)stepGameState(state,1/20);
+  assert.equal(state.players['player-a'].hp,121);
+});
+
+test('Hagrid spell burst applies original 30 damage to all players in range once', () => {
+  const state=createGameState({matchId:'boss-hagrid-spell',mode:'teams',members});
+  const boss=state.enemies[0];
+  boss.kind='hagrid';boss.x=300;boss.hagridPhase='spellCharge';boss.hagridTimer=1;
+  state.players['player-a'].x=350;state.players['player-b'].x=500;
+  stepGameState(state,1/20);
+  assert.equal(state.players['player-a'].hp,120);
+  assert.equal(state.players['player-b'].hp,120);
+  assert.equal(boss.hagridPhase,'spellBurst');
+});
+
+test('boss defeat advances campaign only once and creates one next boss', () => {
+  const state=createGameState({matchId:'boss-advance-once',mode:'teams',members});
+  const defeatedId=state.enemies[0].id;
+  state.enemies[0].hp=0;
+  stepGameState(state,1/20);
+  const nextId=state.enemies[0].id;
+  assert.equal(state.level,2);
+  assert.notEqual(nextId,defeatedId);
+  stepGameState(state,1/20);
+  assert.equal(state.level,2);
+  assert.equal(state.enemies.length,1);
+  assert.equal(state.enemies[0].id,nextId);
+});
+
+test('boss snapshot exposes shared target, phase and special state for reconnect', () => {
+  const state=createGameState({matchId:'boss-resync',mode:'teams',members});
+  const boss=state.enemies[0];
+  boss.targetId='player-b';boss.phase=2;boss.hagridPhase='roll';boss.hagridTimer=20;
+  const snap=createSnapshot(state);
+  assert.equal(snap.enemies[0].targetId,'player-b');
+  assert.equal(snap.enemies[0].phase,2);
+  assert.equal(snap.enemies[0].hagridPhase,'roll');
+  assert.equal(snap.enemies[0].hagridTimer,20);
+});
