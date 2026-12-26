@@ -832,7 +832,7 @@ function drawOnlineEffects(snapshot){
  const sx=x=>24+(x/1200)*(W-48),sy=y=>ground-y*.8;
  for(const p of snapshot.projectiles||[]){
   const x=sx(p.x),y=sy(p.y);
-  ctx.save();ctx.fillStyle=p.type==='goonmil'?'#f5fbff':p.type==='mischa'?'#8bd8ff':p.type==='poland'?'#ff9b48':p.type==='football'?'#f2d59b':'#9cecff';
+  ctx.save();ctx.fillStyle=p.type==='goonmil'?'#f5fbff':p.type==='mischa'?'#8bd8ff':p.type==='poland'?'#ff9b48':p.type==='football'?'#f2d59b':p.type==='formula'?'#9cecff':p.type==='fruit'?'#ff9854':p.type==='cheese'?'#d5df75':'#9cecff';
   ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=15;ctx.beginPath();ctx.arc(x,y, p.type==='football'?9:7,0,Math.PI*2);ctx.fill();ctx.restore();
  }
  for(const a of snapshot.areaEffects||[]){
