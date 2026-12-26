@@ -61,7 +61,7 @@ async function publishLobby(lobbyId, type = 'lobby_update') {
 app.get('/api/username-available', async (req, res) => {
   const name = String(req.query.name || '').trim();
   if (!/^[a-zA-Z0-9_ ]{3,18}$/.test(name)) return res.status(400).json({ available: false, error: 'INVALID_USERNAME' });
-  const { data, error } = await admin.from('profiles').select('id').ilike('username', name).limit(1);
+  const { data, error } = await admin.from('profiles').select('id').ilike('username', name.replace(/[\\%_]/g, '\\ilike('username', name)')).limit(1);
   if (error) return res.status(500).json({ available: false, error: 'USERNAME_CHECK_FAILED' });
   res.json({ available: !data?.length });
 });
