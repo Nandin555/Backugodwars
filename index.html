@@ -838,6 +838,7 @@ function drawOnlineEffects(snapshot){
  for(const a of snapshot.areaEffects||[]){
   const x=sx(a.x);ctx.save();ctx.globalAlpha=.65;ctx.fillStyle='#f5fbff';ctx.shadowColor='#eaf7ff';ctx.shadowBlur=12;ctx.beginPath();ctx.ellipse(x,ground-5,Math.max(12,a.radius*(W-48)/1200),12,0,0,Math.PI*2);ctx.fill();ctx.restore();
  }
+ hearts=(snapshot.hearts||[]).map(h=>({x:sx(h.x),y:ground-48,phase:performance.now()*.005+(h.phase||0)}));
  const clones=snapshot.clones||[];
  basileClones=clones.map(c=>{let f=basileClones.find(x=>x.entityId===c.id);if(!f)f=fighter('basileClone',0,'team',true);f.entityId=c.id;f.kind='basileClone';f.x=sx(c.x);f.y=sy(c.y);f.hp=c.hp;f.max=c.maxHp;f.dir=c.facing||1;return f;});
 }
