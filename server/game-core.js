@@ -186,7 +186,7 @@ function activateSpecial(state, fighter) {
     state.projectiles.push({
       id: randomUUID(), ownerId: fighter.playerId, character: kind, type: ability.type,
       x: fighter.x + dir * 25, y: kind === 'lorenzo' ? 130 : 105,
-      vx: dir * ability.vx, vy: ability.vy, age: 0, duration: ability.duration || 150,
+      vx: dir * ability.vx, vy: -ability.vy, age: 0, duration: ability.type === 'mischa' ? Math.max(18, Math.hypot((state.enemies[0]?.x ?? fighter.x)-fighter.x, 75)/7.5) : (ability.duration || 150),
       damage: ability.damage || 0, radius: ability.radius || 0, hit: false,
       startX: fighter.x + dir * 25, startY: fighter.y - 105,
       targetX: state.mode === 'teams' ? (state.enemies[0]?.x ?? fighter.x) : (Object.values(state.players).find(p => p.playerId !== fighter.playerId)?.x ?? fighter.x),
