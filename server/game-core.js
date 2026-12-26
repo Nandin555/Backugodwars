@@ -59,7 +59,7 @@ export function createGameState({ matchId, mode = 'duel', seed = 1, members = []
   return {
     matchId, mode, seed: Number.isFinite(Number(seed)) ? Number(seed) : 1,
     status: 'running', createdAt: now, updatedAt: now, tick: 0,
-    players, enemies, projectiles: [], events: [], level: cooperative ? 1 : 0,
+    players, enemies, events: [], level: cooperative ? 1 : 0,
     nextEventId: 1, lastCombatEvents: [], projectiles: [], areaEffects: [], clones: []
   };
 }
@@ -185,7 +185,7 @@ function activateSpecial(state, fighter) {
     const dir = fighter.facing || 1;
     state.projectiles.push({
       id: randomUUID(), ownerId: fighter.playerId, character: kind, type: ability.type,
-      x: fighter.x + dir * 25, y: fighter.y - (kind === 'lorenzo' ? 130 : 105),
+      x: fighter.x + dir * 25, y: kind === 'lorenzo' ? 130 : 105,
       vx: dir * ability.vx, vy: ability.vy, age: 0, duration: ability.duration || 150,
       damage: ability.damage || 0, radius: ability.radius || 0, hit: false,
       startX: fighter.x + dir * 25, startY: fighter.y - 105,
@@ -226,7 +226,7 @@ function stepProjectiles(state, dt) {
       if (progress < 1) keep.push(p);
       continue;
     }
-    p.vy += (p.type === 'formula' ? .015 : .12) * dt * 60;
+    p.vy -= (p.type === 'formula' ? .015 : .12) * dt * 60;
     p.x += p.vx * dt * 60; p.y += p.vy * dt * 60;
     if (!p.exploded && (p.y <= 0 || Math.abs((state.enemies[0]?.x ?? p.targetX)-p.x)<30)) {
       p.exploded = true; p.life = 48;
