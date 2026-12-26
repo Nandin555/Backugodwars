@@ -829,7 +829,7 @@ function onlineAuthError(error){
 }
 $('onlineAuthSubmit').onclick=async()=>{
  if(onlineAuthBusy)return;
- if(!osb)return ostatus('Online-Anmeldung ist nicht konfiguriert.');
+ if(!osb)return ostatus('Online-Anmeldung ist nicht konfiguriert.','error');
  const email=$('onlineEmail').value.trim(),password=$('onlinePassword').value;
  if(!email||!password)return ostatus('Bitte E-Mail-Adresse und Passwort eingeben.','error');
  const signup=onlineAuthMode==='signup';
@@ -865,7 +865,7 @@ $('onlineAuthSubmit').onclick=async()=>{
   onlineAuthBusy=false;submit.disabled=false;submit.removeAttribute('aria-busy');submit.textContent=original;
  }
 };
-$('onlineForgot').onclick=async()=>{if(!osb)return ostatus('Online-Anmeldung ist nicht konfiguriert.');const email=$('onlineEmail').value.trim();if(!email)return ostatus('Bitte zuerst deine E-Mail-Adresse eingeben.');const {error}=await osb.auth.resetPasswordForEmail(email,{redirectTo:location.href});ostatus(error?'Passwort zurücksetzen: '+error.message:'Falls ein Konto mit dieser E-Mail existiert, wurde ein Link zum Zurücksetzen gesendet.');};
+$('onlineForgot').onclick=async()=>{if(!osb)return ostatus('Online-Anmeldung ist nicht konfiguriert.');const email=$('onlineEmail').value.trim();if(!email)return ostatus('Bitte zuerst deine E-Mail-Adresse eingeben.','error');const {error}=await osb.auth.resetPasswordForEmail(email,{redirectTo:location.href});ostatus(error?'Passwort zurücksetzen: '+onlineAuthError(error):'Falls ein Konto mit dieser E-Mail existiert, wurde ein Link zum Zurücksetzen gesendet.',error?'error':'success');};
 $('onlineLogout').onclick=async()=>{onlineSaveReady=false;clearTimeout(onlineSaveTimer);if(osb)await osb.auth.signOut();};$('onlineCreatePrivate').onclick=()=>ocreate(false);$('onlineCreatePublic').onclick=()=>ocreate(true);$('onlineRefresh').onclick=()=>olist().catch(e=>ostatus(e.message));
 $('onlineJoinCode').onclick=async()=>{try{const d=await oapi('/api/lobbies/join-by-code',{method:'POST',body:JSON.stringify({code:$('onlineInviteCode').value,character:chosen})});orender(d.lobby);osub(d.lobby.id);await olist()}catch(e){ostatus('Beitritt: '+e.message)}};
 oinit();
