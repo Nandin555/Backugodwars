@@ -308,7 +308,7 @@ function chooseBossTarget(state, boss) {
   if (!living.length) return null;
   const current = living.find(p => p.playerId === boss.targetId);
   const nearest = living.reduce((best, p) => !best || Math.abs(p.x - boss.x) < Math.abs(best.x - boss.x) ? p : best, null);
-  const target = current && Math.abs(current.x - boss.x) <= Math.abs(nearest.x - boss.x) + 150 ? current : nearest;
+  const target = current && Math.abs(current.x - boss.x) <= Math.abs(nearest.x - boss.x) + 50 ? current : nearest;
   if (boss.targetId !== target.playerId) {
     boss.targetId = target.playerId;
     emit(state, 'boss_target_changed', { bossId: boss.id, targetId: target.playerId });
