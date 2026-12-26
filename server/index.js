@@ -484,7 +484,7 @@ wss.on('connection', socket => {
         if (!socket.lobbyId) return socket.send(JSON.stringify({ type: 'match_error', error: 'NOT_IN_LOBBY', matchId: msg.matchId || null, seq: 0 }));
         const { data: lobby } = await admin.from('lobbies').select('host_id,match_id,match_seed,mode,status,lobby_members(profile_id,character)').eq('id', socket.lobbyId).maybeSingle();
         if (!lobby || lobby.host_id !== socket.userId || lobby.match_id !== msg.matchId) return socket.send(JSON.stringify({ type: 'match_error', error: 'HOST_ONLY_OR_INVALID_MATCH', matchId: msg.matchId || null, seq: 0 }));
-        const state = ensureMatchRuntime(lobby);
+        const state = await ensureMatchRuntime(lobby);
         if (!state) return socket.send(JSON.stringify({ type: 'match_error', error: 'MATCH_NOT_INITIALIZED', matchId: msg.matchId, seq: 0 }));
         socket.matchId = state.matchId;
         socket.send(JSON.stringify({ type: 'match_started', matchId: state.matchId, seq: state.tick, snapshot: createSnapshot(state) }));
