@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 export const TICK_RATE = 20;
 export const SNAPSHOT_INTERVAL_TICKS = 2;
 const MAX_PLAYERS = 4;
+const PLAYER_CHARACTERS = new Set(['backu', 'goldenBacku', 'basile', 'mischa', 'goonmil', 'lorenzo', 'wojciech', 'hussein', 'timo']);
 const MAX_INPUT_SEQ_GAP = 120;
 const ACTIONS = new Set(['move', 'jump', 'box', 'kick', 'special']);
 const PLAYER_HP = { basile: 115 };
@@ -30,14 +31,20 @@ const characterHp = kind => PLAYER_HP[kind] || 150;
 
 export function createGameState({ matchId, mode = 'duel', seed = 1, members = [], now = Date.now() }) {
   if (!matchId || typeof matchId !== 'string') throw new TypeError('MATCH_ID_REQUIRED');
-  if (!Array.isArray(members) || members.length < 1 || members.length > MAX_PLAYERS) throw new TypeError('INVALID_MATCH_MEMBERS');
+  if (!['duel', 'teams'].includes(mode)) throw new TypeError('INVALID_MATCH_MODE');
+  if (!Array.isArray(members) || members.length > MAX_PLAYERS ||
+      (mode === 'duel' && members.length !== 2) ||
+      (mode === 'teams' && (members.length < 2 || members.length > MAX_PLAYERS))) {
+    throw new TypeError('INVALID_MATCH_MEMBERS');
+  }
   const seen = new Set();
   const players = {};
   for (const member of members) {
     const id = String(member.profile_id || member.userId || '');
     if (!id || seen.has(id)) throw new TypeError('INVALID_OR_DUPLICATE_PLAYER');
     seen.add(id);
-    const character = String(member.character || 'backu').slice(0, 32);
+    const requestedCharacter = String(member.character || 'backu').slice(0, 32);
+    const character = PLAYER_CHARACTERS.has(requestedCharacter) ? requestedCharacter : 'backu';
     const hp = characterHp(character);
     players[id] = {
       playerId: id, character, entityId: randomUUID(),
