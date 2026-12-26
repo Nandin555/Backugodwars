@@ -84,23 +84,23 @@ function emit(state, type, data = {}) {
 function beginAttack(state, fighter, type, isBoss = false) {
   if (fighter.hp <= 0 || fighter.stun > 0 || fighter.attack || fighter.cooldown > 0) return false;
   if (type === 'special' && fighter.specialCooldown > 0) return false;
-  const attackType = type === 'box' ? 'box' : type === 'kick' ? 'kick' : 'special';
-  const duration = attackType === 'box' ? 25 : attackType === 'kick' ? 34 : 150;
+  const attackType = type === 'box' ? 'box' : type === 'kick' ? (fighter.y > 0 ? 'jump_kick' : 'kick') : 'special';
+  const duration = attackType === 'box' ? 25 : attackType === 'jump_kick' ? 42 : attackType === 'kick' ? 34 : 150;
   fighter.attack = { type: attackType, frame: 0, duration, hit: false };
-  fighter.cooldown = attackType === 'box' ? 105 : attackType === 'kick' ? 40 : 105;
+  fighter.cooldown = attackType === 'box' ? 105 : attackType === 'jump_kick' ? 42 : attackType === 'kick' ? 40 : 105;
   if (attackType === 'special') fighter.specialCooldown = fighter.kind === 'basile' ? 1200 : fighter.kind === 'goonmil' ? 720 : 600;
   emit(state, 'attack_started', { entityId: fighter.entityId || fighter.id, ownerId: fighter.playerId || null, character: fighter.character || fighter.kind, attackType });
   return true;
 }
 function damageFor(attacker, type, isBoss) {
   const kind = attacker.character || attacker.kind;
-  let damage = kind === 'timo' ? (type === 'kick' ? 15 : 9)
+  let damage = kind === 'timo' ? (type === 'kick' ? 15 : type === 'jump_kick' ? 18 : 9)
     : kind === 'sahur' ? (type === 'special' ? 5 : type === 'kick' ? 4 : 3)
     : kind === 'hagrid' ? (type === 'kick' ? 27 : 18)
     : kind === 'michelus' ? (type === 'special' ? 22 : type === 'kick' ? 16 : 10)
     : (type === 'special' ? 27 : type === 'kick' ? 17 : 9);
   if (isBoss) damage = Math.round(damage * 1.35);
-  if (kind === 'goldenBacku') damage *= 2;
+  if (type === 'jump_kick') damage *= 2;\n  if (kind === 'goldenBacku') damage *= 2;
   return damage;
 }
 function applyHit(state, attacker, target, type, bossAttacker = false) {
@@ -152,7 +152,7 @@ function stepAttack(state, attacker, targets, bossAttacker = false) {
   attacker.attack.frame += 1;
   const frame = attacker.attack.frame, type = attacker.attack.type;
   const active = type === 'box' ? frame >= 14 && frame <= 25
-    : type === 'kick' ? frame >= 10 && frame <= 22
+    : type === 'jump_kick' ? frame >= 14 && frame <= 30\n    : type === 'kick' ? frame >= 10 && frame <= 22
     : frame >= 36 && frame <= 95;
   if (active && !attacker.attack.hit) {
     for (const target of targets) {
