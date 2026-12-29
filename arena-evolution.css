@@ -87,3 +87,6 @@ button:focus-visible,.pick:focus-visible{outline:3px solid #8ae7ea!important;out
 #game.online-duel .hud{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 #game.online-duel .players{grid-column:1/-1;flex-direction:row;gap:12%}
 #game.online-duel .players .playerline{flex:1;min-width:0}
+/* A late inset:auto in the original rotation rule reset top/left to auto.
+   Explicitly center the rotated game in the physical screen. */
+#game.landscape-rotated{position:fixed;inset:auto;left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center}

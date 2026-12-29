@@ -32,6 +32,9 @@ const server=createServer(async(req,res)=>{
   assert.equal(await page.locator('[data-pick="lorenzo"]').getAttribute('aria-pressed'),'true');
   await page.locator('#trainingBtn').click();
   await page.waitForSelector('#game',{state:'visible'});
+  const gameBounds=await page.locator('#game').boundingBox();
+  assert.ok(Math.abs(gameBounds.x)<3 && Math.abs(gameBounds.y)<3,JSON.stringify(gameBounds));
+  assert.ok(Math.abs(gameBounds.width-viewport.width)<3 && Math.abs(gameBounds.height-viewport.height)<3,JSON.stringify(gameBounds));
   await page.waitForFunction(()=>document.querySelector('#bossHpNumber').textContent==='300/300');
   assert.equal(await page.locator('#arenaClock').textContent(),'∞');
   await page.keyboard.press('ArrowUp');await page.keyboard.press('k');
