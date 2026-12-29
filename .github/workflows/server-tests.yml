@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
     paths:
+      - "index.html"
+      - "arena-runtime.js"
+      - "arena-evolution.css"
+      - "server/*test.js"
       - "server/index.js"
       - "server/game-core.js"
       - "server/game-core.test.js"
@@ -12,6 +16,10 @@ on:
       - ".github/workflows/server-tests.yml"
   pull_request:
     paths:
+      - "index.html"
+      - "arena-runtime.js"
+      - "arena-evolution.css"
+      - "server/*test.js"
       - "server/index.js"
       - "server/game-core.js"
       - "server/game-core.test.js"
