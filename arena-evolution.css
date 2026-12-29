@@ -1,0 +1,92 @@
+/* Evolution interface: independent layer, no changes to profile data or gameplay assets. */
+:root{--gold:#f9cc83;--cyan:#8ae7ea;--red:#ff7779;--surface:#151c2b;--ink:#f8f9fc}
+body{background:#0a0d15;color:var(--ink)}
+#menu.screen,.screen,.online-screen{background:radial-gradient(ellipse at 20% 5%,#30304a 0%,transparent 48%),radial-gradient(ellipse at 95% 55%,#153b44 0%,transparent 45%),#0a0e17!important;animation:none}
+.screen:before{opacity:.16;background:repeating-linear-gradient(135deg,transparent 0 100px,#94ebff20 101px 102px,transparent 103px 200px)}
+.screen:after,#game:after{animation:none!important;background:none!important}
+#menu{padding:clamp(8px,2vw,24px)}
+#menu>.panel{width:min(1240px,100%);max-height:100%;padding:clamp(16px,3vw,32px);text-align:left;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.panel,.online-shell,.shop-panel,.resultpanel{border:1px solid #c0c9ef26!important;background:linear-gradient(140deg,#181f2ef7,#0e1420fa)!important;box-shadow:0 24px 90px #0008,inset 0 1px #ffffff0d!important;border-radius:24px}
+.eyebrow{color:#8ae7ea!important;letter-spacing:.14em;font-size:11px}
+.arena-header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:24px;padding-right:46px}
+.arena-header .logo{margin:7px 0 0;font-size:clamp(35px,5.2vw,65px);line-height:.92;letter-spacing:-.066em;text-shadow:0 5px 0 #0b0e16!important;filter:none}
+.logo span{color:#f9cc83!important;filter:none}
+.arena-header .sub{margin:0;max-width:275px;text-align:right;font-size:13px;color:#a7b1c5}
+.arena-grid{display:grid;grid-template-columns:minmax(250px,1fr) minmax(0,1.55fr);gap:20px;align-items:start}
+.arena-feature{position:relative;overflow:hidden;min-width:0;display:flex;flex-direction:column;gap:13px;padding:20px;border:1px solid #91c4d333;border-radius:20px;background:radial-gradient(ellipse at 50% 35%,#39546580,transparent 62%),linear-gradient(155deg,#263348,#111a27 75%)}
+.feature-art{height:clamp(160px,26vh,265px);position:relative;display:grid;place-items:center;overflow:hidden;border-radius:12px;background:radial-gradient(ellipse at 50% 80%,#8ae7ea24,transparent 58%)}
+.feature-art:before,.feature-art:after{content:'';position:absolute;left:50%;bottom:13%;width:76%;height:18%;border:1px solid #8ae7ea44;border-radius:50%;transform:translateX(-50%)}
+.feature-art:after{width:50%;height:11%;border-color:#f9cc8370;bottom:16%}
+#featurePortrait{width:auto;height:100%;position:relative;z-index:1;filter:drop-shadow(0 10px 17px #0008)}
+.feature-info h2{font-size:clamp(24px,3.4vw,42px);letter-spacing:-.03em;margin:3px 0 6px}
+.feature-info p{color:#c1cbdc;font-size:13px;line-height:1.5;margin:0;min-height:38px}
+#menu .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0;justify-content:stretch}
+#menu .actions button{min-height:45px;padding:10px;font-size:11px;letter-spacing:.04em}
+#menu .actions #start{grid-column:1/-1;min-height:55px;font-size:14px}
+#menu .actions #menuRestart{display:none}
+.primary{background:linear-gradient(120deg,#ffe1a5,#e7ac57)!important;color:#21180f!important;box-shadow:0 5px 20px #e7ac5724!important}
+button{border-radius:10px;letter-spacing:.035em}
+button:focus-visible,.pick:focus-visible{outline:3px solid #8ae7ea!important;outline-offset:3px}
+.arena-roster{min-width:0}
+.roster-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:3px 0 9px}
+.roster-heading h2{font-size:17px;margin:0}
+#rosterCount{font-size:11px;color:#aab8cc}
+#menu .choose{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:none;margin:0}
+#menu .pick{min-height:0;padding:8px;gap:3px;border:1px solid #9aacc52b!important;background:linear-gradient(160deg,#293447,#182131)!important;box-shadow:none!important;border-radius:12px;align-items:center;text-align:center;transform:none!important;position:relative}
+#menu .pick strong{font-size:clamp(9px,1.1vw,13px);letter-spacing:.03em;order:2;margin:0;overflow-wrap:anywhere}
+#menu .pick .avatar{order:1;flex:0 0 84px;height:84px;min-height:84px;overflow:hidden}
+#menu .pick .avatar-preview{height:84px;width:auto;object-fit:contain;animation:none;transform:none}
+#menu .pick .stats{display:none}
+#menu .pick.selected{border:2px solid #f9cc83!important;background:linear-gradient(160deg,#524332,#1b2938)!important;box-shadow:inset 0 0 17px #f9cc8319!important}
+#menu .pick.selected:after{content:"✓";position:absolute;top:6px;right:7px;color:#f9cc83;font-size:12px;font-weight:900}
+#menu .pick.locked:after{content:'SHOP';top:6px;left:auto;right:6px;bottom:auto;padding:3px 5px;font-size:8px;border-radius:5px;background:#111a2ae8}
+#menu .pick.locked .avatar-preview{filter:grayscale(.55) brightness(.8)}
+#menu .test-coins-wrap{margin:8px 0}
+#menu .progress-panel{margin:18px 0 0;max-width:none;background:#0d1523;border-color:#9aacc525;padding:14px}
+#menu .challenge-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#menu .progress-note{color:#bdc9dc}
+#menu .hint{display:none}
+.account-profile-btn{z-index:81;position:absolute;top:16px;right:16px;width:42px;height:42px;border-color:#f9cc8377;background:#212d3d;box-shadow:0 4px 15px #0005}
+#game{background:#080c15}
+#game .hud{top:12px;left:3%;right:3%;gap:8%;align-items:start}
+#game .team{background:linear-gradient(135deg,#111c2ae8,#101521a6);border:1px solid #afc7e433;border-radius:12px;padding:8px 10px;box-shadow:0 4px 18px #0004}
+#game .playerline{grid-template-columns:minmax(68px,auto) minmax(35px,1fr) auto}
+#game .label{color:#e0e9f8;font-size:clamp(9px,1.2vw,12px);letter-spacing:.045em}
+.hp-number{font-size:10px;color:#d7e1f0;font-variant-numeric:tabular-nums;white-space:nowrap}
+#game .bar{height:12px;background:#030911;border-color:#ffffff30;border-radius:5px}
+#game .fill{transition:width .12s linear;background:linear-gradient(90deg,#1bb6a2,#b5f2a5);box-shadow:none}
+#game .boss .fill{background:linear-gradient(90deg,#d94c65,#ffb166)}
+#game .round{top:77px;font-weight:900;letter-spacing:.09em}
+#game .allytag{top:96px;font-size:9px}
+#game .topbtn,#game .soundbtn{top:110px;background:#111b2bdc;border:1px solid #cedcf044;padding:9px 11px;border-radius:8px;z-index:5}
+#arenaClock{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:16px;font-weight:900;line-height:1;padding:9px 10px;border-radius:7px;background:#101725;color:#fff0c8;font-variant-numeric:tabular-nums;box-shadow:0 2px 14px #0006;pointer-events:none}
+#game .joystick{border:1px solid #b8dcff66;background:radial-gradient(circle,#9ad5ff22,#0d1829ab 70%);box-shadow:0 4px 20px #0006}
+#game .touch button{min-width:54px;min-height:54px;border-radius:15px}
+#game .touch button[data-down="true"]{outline:2px solid #f9cc83;filter:brightness(1.4)}
+#game .touch button.special{color:#fff0c1}
+#game .touch .jump-btn{color:#bcf5ff}
+#game .mobile-note{display:none}
+#game .message{font-size:clamp(20px,4.5vw,48px);text-shadow:0 3px 0 #09121c,0 0 20px #000e}
+@media(max-width:700px){.arena-header{display:block;margin-bottom:15px}.arena-header .sub{display:none}.arena-grid{grid-template-columns:1fr;gap:14px}.arena-feature{display:grid;grid-template-columns:110px 1fr;gap:10px;padding:12px}.feature-art{height:130px}.feature-info{align-self:center}.feature-info h2{font-size:24px}.feature-info p{font-size:11px}.arena-feature .actions{grid-column:1/-1}#menu .challenge-board{grid-template-columns:1fr}#menu .pick .avatar{height:68px;min-height:68px;flex-basis:68px}#menu .pick .avatar-preview{height:68px}}
+@media(max-height:480px) and (min-width:701px){#menu .panel{padding:12px}.arena-header{margin-bottom:10px}.arena-header .logo{font-size:32px}.arena-feature{padding:10px;gap:5px}.feature-art{height:110px}.feature-info h2{font-size:20px}.feature-info p{font-size:10px;min-height:0}#menu .pick .avatar{height:60px;min-height:60px;flex-basis:60px}#menu .pick .avatar-preview{height:60px}}
+#game.landscape-rotated .hud{gap:10%}
+#game.landscape-rotated .round{top:63px}
+#game.landscape-rotated .allytag{top:79px}
+#game.landscape-rotated .topbtn,#game.landscape-rotated .soundbtn{top:91px}
+#game.landscape-rotated .joystick{width:96px;height:96px}
+#game.landscape-rotated .touch .touch-btn{width:54px;height:54px}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+#debugCoins[hidden]{display:none!important}
+#game .pausebtn{position:absolute;right:154px;top:110px;border:1px solid #cedcf044;background:#111b2bdc;border-radius:8px;padding:9px 11px;font-size:10px;z-index:5}
+#game.landscape-rotated .pausebtn{top:91px}
+#pauseOverlay{position:absolute;inset:0;z-index:20;background:#070b15bc;display:grid;place-items:center}
+#pauseOverlay[hidden],#pauseBtn[hidden]{display:none}
+#pauseOverlay>div{padding:24px 36px;text-align:center;border:1px solid #96bcdb44;background:#111c2d;border-radius:16px;box-shadow:0 15px 55px #0009}
+#pauseOverlay h2{margin:0 0 20px;font-size:30px}
+#game.training .players .playerline:nth-child(2),#game.training #onlineExtraPlayers,#game.online-duel .boss{display:none}
+#game.online-duel .hud{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#game.online-duel .players{grid-column:1/-1;flex-direction:row;gap:12%}
+#game.online-duel .players .playerline{flex:1;min-width:0}
+/* A late inset:auto in the original rotation rule reset top/left to auto.
+   Explicitly center the rotated game in the physical screen. */
+#game.landscape-rotated{position:fixed;inset:auto;left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center}
