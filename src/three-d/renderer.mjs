@@ -114,7 +114,7 @@ export class ArenaRenderer{
   this.previewLights=lighting(this.previewScene);this.previewLights.key.castShadow=false;
   const platform=group(this.previewScene);cyl(platform,mat(0x2a3d51,.59,.36),0,-.11,0,.78,.18);cyl(platform,mat(0x557087,.5,.36),0,-.014,0,.76,.029);
   const r=ring(platform,mat(0x8de6df,.46,.2,.2),0,.015,0,.69,.025);r.rotation.x=-Math.PI/2;
-  this.previewCamera=new T.OrthographicCamera(-1.5,1.5,1.5,-1.5,.1,40);this.previewCharacter=null;this.previewKind='backu';this.previewDirty=true;this.previewAngle=.60;this.dragUntil=0;this.shopRendered=new WeakMap();
+  this.previewCamera=new T.OrthographicCamera(-1.5,1.5,1.5,-1.5,.1,40);this.previewCharacter=null;this.previewKind='backu';this.previewDirty=true;this.previewAngle=.20;this.dragUntil=0;this.shopRendered=new WeakMap();
   const c=document.querySelector('#featurePortrait');
   if(c){let last=null;c.setAttribute('tabindex','0');c.setAttribute('aria-label','3D-Charaktervorschau – ziehen oder Pfeiltasten zum Drehen');c.removeAttribute('aria-hidden');
    c.addEventListener('pointerdown',e=>{last=e.clientX;c.setPointerCapture(e.pointerId);this.dragUntil=performance.now()+5000;});
@@ -135,8 +135,8 @@ export class ArenaRenderer{
      }if(data.dirty){this.paintPreview(c,c.dataset.kind,data.angle,now,dt,true);data.dirty=false;}
     }
     const selected=document.querySelector('.pick.selected')?.dataset.pick||this.previewKind;
-    if(selected!==this.previewKind){this.previewKind=selected;this.previewAngle=.6;}
-    const canvas=document.querySelector('#featurePortrait');if(canvas&&visibility(canvas))this.paintPreview(canvas,selected,this.previewAngle+(this.reduced||now<this.dragUntil?0:Math.sin(now*.00045)*.65),now,dt,false);
+    if(selected!==this.previewKind){this.previewKind=selected;this.previewAngle=.20;}
+    const canvas=document.querySelector('#featurePortrait');if(canvas&&visibility(canvas))this.paintPreview(canvas,selected,this.previewAngle+(this.reduced||now<this.dragUntil?0:Math.sin(now*.00045)*.38),now,dt,false);
    }catch(error){this.fail('3D-Vorschau konnte nicht dargestellt werden.');console.warn(error);}
   };requestAnimationFrame(this.previewTick);
  }

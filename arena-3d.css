@@ -42,3 +42,6 @@
 /* Keep round announcements away from the HUD and the mobile control cluster. */
 #game .message{top:25%;font-size:clamp(17px,3.2vw,37px);left:8%;right:8%;letter-spacing:.015em}
 @media(max-height:500px),(max-width:500px){#game .message{top:36%;font-size:clamp(15px,3.4vw,26px);left:15%;right:15%}}
+/* A flex viewport avoids intrinsic canvas height forcing a clipped CSS grid track. */
+#menu .feature-art{display:flex;align-items:center;justify-content:center;min-height:0}
+#menu #featurePortrait{flex:0 1 auto;width:auto;height:100%;max-width:100%;max-height:100%;object-fit:contain;aspect-ratio:1;display:block}

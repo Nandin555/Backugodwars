@@ -63,14 +63,27 @@ function buildings(g,w,d,night=false){
  instancedBoxes(g,mat(night?0x27374e:0xb7b9ab),entries);
  instancedBoxes(g,mat(night?0x6cb4d8:0x8daeb9,.43,.11,night?.36:.04),lights);
  instancedBoxes(g,mat(0x293c51),frames);instancedBoxes(g,metal,roof);
+ if(!night){
+  box(g,mat(0x738e72,.97),0,.005,-5.55,width,.035,2.0);
+  const dividers=[];for(let x=-width/2+1;x<width/2;x+=2.75)dividers.push([x,1.65,-7.78,.07,3.30,.14]);
+  instancedBoxes(g,mat(0x9da49b),dividers);
+  box(g,mat(0x809a9b),0,.32,-7.65,width,.64,.22);
+ }
  if(night){
   box(g,metal,0,.62,-4.5,width,.17,.18);
   const posts=[];for(let x=-width/2;x<width/2;x+=1.5)posts.push([x,.30,-4.5,.075,.65,.075]);instancedBoxes(g,metal,posts);
  }else{
   const trim=mat(0x9e714c,.86);
   for(let x=-w/2;x<w/2;x+=5.5){
-   const trunk=cyl(g,trim,x,.95,-5.5,.14,1.9,.11);trunk.rotation.z=.08;
-   ell(g,mat(0x547e52),x,2.38,-5.5,.88,1.16,.83);
+   cyl(g,mat(0x536c70,.8),x,.12,-5.5,.62,.25,.72);
+   cyl(g,mat(0x4f594a,.95),x,.261,-5.5,.61,.03);
+   const trunk=cyl(g,trim,x,1.14,-5.5,.14,1.76,.10);trunk.rotation.z=.055;
+   const branch=cyl(g,trim,x-.27,1.72,-5.48,.075,.78,.035);branch.rotation.z=.62;
+   const branch2=cyl(g,trim,x+.23,1.82,-5.55,.07,.77,.035);branch2.rotation.z=-.58;
+   ell(g,mat(0x496d4b,.91),x,2.49,-5.6,.79,1.00,.74);
+   ell(g,mat(0x5e8452,.91),x-.53,2.29,-5.43,.48,.68,.51);
+   ell(g,mat(0x668c58,.91),x+.53,2.57,-5.73,.49,.63,.50);
+   ell(g,mat(0x75925d,.91),x+.12,3.04,-5.58,.44,.51,.47);
    box(g,trim,x+1.7,.43,-4.5,1.8,.15,.55);
    for(const side of [-1,1])box(g,metal,x+1.7+side*.62,.21,-4.5,.11,.40,.4);
   }

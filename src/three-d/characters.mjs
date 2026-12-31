@@ -22,6 +22,21 @@ export const CHARACTERS=Object.freeze({
 const gold=mat(0xf2b83d,.29,.76),goldLight=mat(0xffdc73,.23,.72),goldDark=mat(0xa9711a,.32,.7),black=mat(0x131c2a),white=mat(0xf5f0df,.45),sole=mat(0x121821);
 const torsoProfile=[[0,0],[.71,0],[.82,.09],[.84,.24],[.95,.62],[1,.78],[.86,.92],[.52,1],[0,1]];
 const faceProfile=[[0,-.40],[.18,-.39],[.32,-.30],[.43,-.15],[.47,.07],[.44,.30],[.31,.43],[0,.47]];
+// Sculpted scalp mesh. The front hairline is shorter than the sides/back, and
+// a smooth, slightly uneven crown follows the shape of the head.
+function hairCap(style){
+ return geo('hair-cap:'+style,()=>{
+  const positions=[],uv=[],indices=[],steps=32,rings=12;
+  for(let row=0;row<=rings;row++)for(let col=0;col<=steps;col++){
+   const a=col/steps*Math.PI*2,front=Math.cos(a),max=1.62-.55*front+.10*Math.sin(a*3)*(style==='sidepart'?1:.3),p=row/rings*max;
+   const variation=1+.016*Math.sin(a*9+row*.93)*Math.sin(p);
+   positions.push(Math.sin(a)*Math.sin(p)*.49*variation,.075+Math.cos(p)*.49*variation,Math.cos(a)*Math.sin(p)*.422*variation);
+   uv.push(col/steps,row/rings);
+   if(row<rings&&col<steps){const j=row*(steps+1)+col;indices.push(j,j+steps+1,j+1,j+1,j+steps+1,j+steps+2);}
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();return g;
+ });
+}
 function makeHair(head,d,m,highlight){
  const style=d.hairStyle;if(style==='bald')return;
  if(style==='balding'){
@@ -29,12 +44,12 @@ function makeHair(head,d,m,highlight){
    ell(head,m,0,.29,-.29,.47,.16,.16);ell(head,highlight,0,.471,-.07,.09,.025,.12);return;
  }
  // Curved cap covers the crown and back, leaving the face open.
- const cap=ell(head,m,0,.18,-.085,.485,.35,.4);cap.rotation.x=.18;
+ const cap=mesh(head,hairCap(style),m);if(style==='crop')return;
  const rand=seeded(Object.keys(CHARACTERS).indexOf(d.kind||'backu')+27);
  if(['curls','afro','quiff'].includes(style)){
   const rows=style==='afro'?4:3,rad=style==='afro'?.136:.105;
   for(let row=0;row<rows;row++)for(let i=0;i<8;i++){
-   const x=(i-3.5)*.106,y=.33+row*.058+Math.sin(i*.7)*.04,z=.24-row*.15;
+   const x=(i-3.5)*.106,y=.35+row*.058+Math.sin(i*.7)*.04,z=.24-row*.15;
    ell(head,(i+row)%4===0?highlight:m,x,y,z,rad*(.84+rand()*.3),rad*(.78+rand()*.45),rad);
   }
  }else if(style==='sidepart'||style==='part'||style==='swept'||style==='silver'){
