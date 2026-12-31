@@ -6,6 +6,8 @@ on:
     paths:
       - "index.html"
       - "arena-runtime.js"
+      - "arena-audio.js"
+      - "special-lab.html"
       - "arena-evolution.css"
       - "arena-3d.css"
       - "src/three-d/**"
@@ -21,6 +23,8 @@ on:
     paths:
       - "index.html"
       - "arena-runtime.js"
+      - "arena-audio.js"
+      - "special-lab.html"
       - "arena-evolution.css"
       - "arena-3d.css"
       - "src/three-d/**"

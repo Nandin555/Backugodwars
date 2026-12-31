@@ -91,3 +91,35 @@ test('render bridge receives all four online players and never alters server-aut
  h.api.onlineEnterFight(snap);h.advance();assert.ok(received);assert.equal(received.fighters.length,5);
  assert.equal(received.projectiles[0].kind,'football');assert.equal(h.api.getState().hero.hp,120);assert.equal(h.api.getState().boss.hp,240);
 });
+
+test('offline accepted attack plays a swish, confirmed damage alone plays the separate impact',()=>{
+ const h=harness(),sounds=[];
+ h.context.ArenaAudio={setEnabled(){},unlock(){},reset(){},stop(){},play:(type)=>sounds.push(type),observe2D(){}};
+ h.api.start({training:true});h.advance();
+ h.api.press('j',true,'test');h.api.press('j',false,'test');
+ for(let i=0;i<30;i++)h.advance();
+ assert.equal(sounds.filter(s=>s==='box').length,1);assert.equal(sounds.filter(s=>s==='hit').length,0);
+ const s=h.api.getState();s.hero.x=s.boss.x-25;
+ h.api.press('j',true,'test');h.api.press('j',false,'test');
+ for(let i=0;i<30;i++)h.advance();
+ assert.equal(sounds.filter(s=>s==='box').length,2);
+ assert.equal(sounds.filter(s=>s==='hit').length,1);
+ assert.ok(s.boss.hp<300);
+});
+test('online sound events follow fresh server IDs, without double sounds from repeat snapshots',()=>{
+ const h=harness(),sounds=[];h.api.setSession('me');
+ h.context.ArenaAudio={setEnabled(){},unlock(){},reset(){},stop(){},play:(type)=>sounds.push(type),observe2D(){}};
+ const snap={type:'game_snapshot',matchId:null,seq:1,tick:50,status:'running',mode:'duel',level:1,players:[
+ {playerId:'me',character:'backu',entityId:'a',x:100,y:0,vx:0,vy:0,hp:120,maxHp:150,facing:1,connected:true},
+ {playerId:'opponent',character:'lorenzo',entityId:'b',x:800,y:0,vx:0,vy:0,hp:130,maxHp:150,facing:-1,connected:true}],enemies:[],events:[],clones:[],hearts:[]};
+ h.api.onlineEnterFight(snap);h.advance();
+ const events=[{id:1,tick:51,type:'attack_started',ownerId:'me',character:'backu',attackType:'box'},
+  {id:2,tick:51,type:'combat_event',event:'hit',attackerId:'me',targetId:'opponent',attackType:'box',damage:9,targetHp:121}];
+ h.api.onlineReceiveSnapshot({...snap,seq:2,tick:51,events});for(let i=0;i<10;i++)h.advance();
+ h.api.onlineReceiveSnapshot({...snap,seq:3,tick:52,events});for(let i=0;i<10;i++)h.advance();
+ assert.equal(sounds.filter(s=>s==='box').length,1);
+ assert.equal(sounds.filter(s=>s==='hit').length,1);
+ // Replayed old events after reconnect are not fresh audio.
+ h.api.onlineReceiveSnapshot({...snap,seq:4,tick:80,events:[...events,{id:3,tick:60,type:'attack_started',ownerId:'me',character:'backu',attackType:'box'}]});h.advance();
+ assert.equal(sounds.filter(s=>s==='box').length,1);
+});

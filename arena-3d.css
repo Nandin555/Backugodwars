@@ -52,3 +52,6 @@
 .boss-gallery-card strong{font-size:10px;overflow-wrap:anywhere;color:#e5edf3}
 .boss-gallery-card span{font-size:10px;color:#a6ccd7}
 @media(min-width:701px) and (min-height:481px){#menu .arena-header{margin-bottom:19px}#menu .arena-header .logo{font-size:clamp(35px,4.7vw,60px)}#menu .arena-feature{gap:10px;padding:17px}#menu .actions{gap:6px}#menu .actions button{min-height:41px}#menu .actions #start{min-height:50px}}
+
+.audio-settings{margin-top:10px;padding-top:10px;border-top:1px solid #ffffff16}
+.audio-settings input[type=range]{width:100%;min-width:0;accent-color:#80deda;cursor:pointer}

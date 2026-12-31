@@ -92,12 +92,32 @@ const server=createServer(async(req,res)=>{
   assert.equal(await page.locator('#arena3d').isVisible(),true);
   await page.keyboard.press('j');await page.keyboard.press('k');await page.keyboard.press('l');await page.keyboard.press('w');
   await page.waitForFunction(()=>document.querySelector('#bossHpNumber').textContent==='300/300');
+  if(viewport.width===1180){
+   // Real local controls and real AudioContext, not a simulated attack. The
+   // isolated training target is far away at the start, so a miss has no hit audio.
+   await page.waitForFunction(()=>window.ArenaAudio.engine.context?.state==='running',{},{timeout:20000});
+   await page.waitForFunction(()=>window.ArenaAudio.engine.stats.byType.box>0,{},{timeout:20000});
+   assert.equal(await page.evaluate(()=>window.ArenaAudio.engine.stats.byType.hit||0),0,'Miss played hit sound');
+   await page.keyboard.down('d');
+   await page.waitForFunction(()=>[...window.Arena3D.models.values()].some(m=>m.kind==='backu'&&m.motion?.speed>.5),{},{timeout:20000});
+   await page.waitForFunction(()=>window.ArenaAudio.engine.stats.byType.step>0,{},{timeout:20000});
+   await page.keyboard.up('d');await page.keyboard.down('a');
+   await page.waitForFunction(()=>[...window.Arena3D.models.values()].some(m=>m.kind==='backu'&&m.motion?.facing===-1&&m.root.rotation.y<-.35),{},{timeout:20000});
+   await page.keyboard.up('a');
+   await page.waitForFunction(()=>[...window.Arena3D.models.values()].some(m=>m.kind==='backu'&&m.motion?.weight<.15),{},{timeout:20000});
+   console.log('Motion render metrics:',await page.evaluate(()=>window.Arena3D.metrics));
+   assert.ok(await page.evaluate(()=>window.ArenaAudio.engine.stats.byType.step>0),'No actual foot contact audio');
+  }
   assert.ok(await page.evaluate(()=>window.Arena3D.models.size>=2));assert.equal(await page.locator('#specialBtn').textContent(),'SPECIAL');
   await page.waitForFunction(()=>!document.querySelector('#message').textContent,{},{timeout:20000});await page.screenshot({path:'arena-3d-'+viewport.width+'.png'});
   await page.locator('#exit').click();if(viewport.width===1180){await page.locator('#arenaSettings summary').click();await page.locator('#arenaGraphics').selectOption('high');await page.locator('#arenaSettings summary').click();}
   await page.locator('#start').click();await page.waitForFunction(()=>document.querySelector('#game').dataset.arenaStage==='school',{},{timeout:60000});await page.waitForFunction(()=>!document.querySelector('#message').textContent,{},{timeout:20000});if(viewport.width===1180)assert.equal(await page.locator('#game').getAttribute('data-graphics-quality'),'high');await page.screenshot({path:'arena-3d-campaign-'+viewport.width+'.png'});await page.locator('#exit').click();await page.locator('#arenaSettings summary').click();
   await page.locator('#editControls').click();await page.locator('#controlSize').press('End');for(let i=0;i<5;i++)await page.locator('#controlSize').press('ArrowLeft');await page.locator('#controlDone').click();
   assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('legendsArenaTouchLayoutV1')).joystick.size===1.25));
+  if(viewport.width===1180){
+   await page.locator('#audio-master').fill('65');
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('legendsArenaAudioV2')).master),.65);
+  }
   await page.locator('#arenaGraphics').selectOption('2d');await page.locator('#trainingBtn').click();
   await page.waitForFunction(()=>document.querySelector('#game').dataset.renderMode==='2d');assert.equal(await page.locator('#arena3d').isVisible(),false);
   assert.deepEqual(errors,[]);
@@ -124,6 +144,33 @@ const server=createServer(async(req,res)=>{
   await labPage.locator('#direction').click();
   assert.equal(await labPage.locator('#lab-error').isVisible(),false,kind);
  }
+ // Use real preview scene and frame stepping for every new action, with
+ // screenshots at representative movement and contact times.
+ await labPage.locator('#fighter').selectOption('backu');
+ const motionFrames={idle:[65],walk:[27,39],run:[45],turn:[51,58,68],stop:[61],jump:[33,70],left:[21,28,38],right:[28],combo:[49],kick:[33],jumpKick:[48],hit:[23],victory:[45],defeat:[48]};
+ for(const [mode,ages] of Object.entries(motionFrames)){
+  await labPage.locator('#motion').selectOption(mode);
+  for(const age of ages){
+   await labPage.locator('#timeline').evaluate((el,value)=>{el.value=String(value);el.dispatchEvent(new Event('input'));},age);
+   await labPage.waitForFunction(([mode,age])=>document.querySelector('#lab-stage').dataset.motion===mode&&Number(document.querySelector('#lab-stage').dataset.animationFrame)===age,[mode,age],{timeout:20000});
+   if(['walk','turn','jump','left','kick','hit'].includes(mode))await labPage.locator('#lab-stage').screenshot({path:'arena-3d-motion-'+mode+'-'+age+'.png'});
+  }
+  assert.equal(await labPage.locator('#lab-error').isVisible(),false,mode);
+ }
+ await labPage.locator('#motion').selectOption('left');
+ await labPage.locator('#timeline').evaluate(el=>{el.value='25';el.dispatchEvent(new Event('input'));});
+ await labPage.locator('#nextFrame').click();await labPage.waitForFunction(()=>document.querySelector('#timeline').value==='26');
+ await labPage.locator('#prevFrame').click();await labPage.waitForFunction(()=>document.querySelector('#timeline').value==='25');
+ await labPage.locator('#camera').selectOption('close');
+ await labPage.waitForTimeout(180);
+ await labPage.locator('#lab-stage').screenshot({path:'arena-3d-motion-close.png'});
+ await labPage.locator('#camera').selectOption('normal');
+ await labPage.locator('#sound').check();await labPage.waitForFunction(()=>window.ArenaAudio.engine.context?.state==='running',{},{timeout:20000});
+ await labPage.locator('#replay').click();
+ await labPage.waitForFunction(()=>window.ArenaAudio.engine.stats.byType.box>=1&&window.ArenaAudio.engine.stats.byType.hit>=1,{},{timeout:25000});
+ await labPage.locator('#sound').uncheck();assert.equal(await labPage.evaluate(()=>window.ArenaAudio.engine.voices.size),0);
+ await labPage.locator('#motion').selectOption('special');
+ console.log('Animation laboratory, frame stepping, camera and real Web Audio passed.');
  // Additional boss variants, touch-sized controls, and a second replay.
  await labPage.locator('#fighter').selectOption('hagrid');await labPage.locator('#variant').selectOption({label:'Rolle'});
  await labPage.locator('#timeline').evaluate(el=>{el.value='65';el.dispatchEvent(new Event('input'));});

@@ -4,6 +4,7 @@ import { animate } from './animation.mjs';
 import { eventVisualAge } from './special-state.mjs';
 import { createArena,stageFor } from './arenas.mjs';
 import { Effects3D } from './effects.mjs';
+import { motionStyle } from './motion.mjs';
 import { BattleCamera,UNIT,worldPoint } from './camera.mjs';
 
 export const QUALITIES=Object.freeze({
@@ -88,11 +89,15 @@ export class ArenaRenderer{
   if(frame.onlineSnapshot){
    const snap=frame.onlineSnapshot,elapsed=frame.now-(frame.snapshotReceivedAt||frame.now);
    const originals=frame.fighters;
-   const fighters=originals.map(f=>({...f,visualSpecialAge:eventVisualAge(snap.events,f.playerId||f.entityId||f.id,snap.tick,elapsed)}));
+   const fighters=originals.map(f=>{
+    const advance=frame.paused?0:Math.max(0,Math.min(3,elapsed*.06));
+    const attack=['j','k','q'].includes(f.attackType)&&f.attack>0?Math.max(.05,f.attack-advance):f.attack;
+    return {...f,attack,visualSpecialAge:eventVisualAge(snap.events,f.playerId||f.entityId||f.id,snap.tick,elapsed)};
+   });
    frame={...frame,fighters,marker:fighters[originals.indexOf(frame.marker)]||null,winners:frame.winners&&new Set(fighters.filter((_,i)=>frame.winners.has(originals[i])))};
   }
   try{
-   if(this.mode!=='fight'){this.mode='fight';this.camera.reset();for(const m of this.models.values())disposeModel(m);this.models.clear();this.fightersRoot?.removeFromParent();this.fightersRoot=group(this.scene);this.previewDirty=true;this.lastSize='';this.effects.clear();}
+   if(this.mode!=='fight'||frame.roundToken!=null&&this.roundToken!==frame.roundToken){this.roundToken=frame.roundToken;this.mode='fight';this.camera.reset();for(const m of this.models.values())disposeModel(m);this.models.clear();this.fightersRoot?.removeFromParent();this.fightersRoot=group(this.scene);this.previewDirty=true;this.lastSize='';this.effects.clear();}
    if(!this.fightersRoot)this.fightersRoot=group(this.scene);
    if(this.pref==='auto'&&!frame.paused&&frame.dt>0){this.fpsSamples.push(frame.dt);if(this.fpsSamples.length>90)this.fpsSamples.shift();
     if(this.fpsSamples.length===90&&frame.now-this.autoAt>4000){const avg=this.fpsSamples.reduce((a,b)=>a+b,0)/90;const levels=Object.keys(QUALITIES),i=levels.indexOf(this.autoLevel);if(avg>25&&i>0){this.autoLevel=levels[i-1];this.setQuality();this.updateStatus();}this.autoAt=frame.now;this.fpsSamples.length=0;}
@@ -105,9 +110,15 @@ export class ArenaRenderer{
     const cloneStyle=f.kind==='basileClone'&&f.cloneStyle===1?1:0;
     const transformed=f.kind==='hussein'&&f.hp>0&&f.mbappeTimer>0;
     if(!m||m.kind!==f.kind||(f.kind==='basileClone'&&m.cloneStyle!==cloneStyle)||!!m.transformed!==transformed){
-     disposeModel(m);m=createCharacter(f.kind,{cloneStyle,transformed});m.kind=f.kind;this.models.set(id,m);this.fightersRoot.add(m.root);contactShadow(this.fightersRoot,m);
+     const previousMotion=m?.kind===f.kind?m.motion:null;disposeModel(m);m=createCharacter(f.kind,{cloneStyle,transformed});m.kind=f.kind;if(previousMotion)m.motion=previousMotion;this.models.set(id,m);this.fightersRoot.add(m.root);contactShadow(this.fightersRoot,m);
     }
     seen.add(id);const p=toWorld(f.x,f.y);m.root.position.set(p.x,p.y,0);if(m.shadow){m.shadow.position.set(p.x,.055,0);const height=Math.max(0,frame.ground-f.y),radius=.65+(m.def.height||2)*.17+height*.002;m.shadow.scale.set(radius*1.7,radius*.80,1);m.shadow.material.opacity=clamp(.8-height/300,.25,.8);}animate(m,f,frame);
+    if(frame.audioEnabled&&(!frame.paused||frame.labMotion)&&!m.dummy){
+     const events=m.motion?.contacts||[],audio=globalThis.ArenaAudio;
+     for(const event of events)if(event.type==='step'||frame.onlineSnapshot||frame.labMotion){
+      audio?.play(event.type,{surface:key,weight:event.weight||motionStyle(f.kind).weight,pan:clamp(f.x/frame.width*2-1,-.8,.8),volume:event.type==='step'?.42:.55});
+     }
+    }
    }
    for(const [id,m] of this.models)if(!seen.has(id)){disposeModel(m);this.models.delete(id);}
    this.effects.update(frame,toWorld,this.quality,this.models);
@@ -115,6 +126,7 @@ export class ArenaRenderer{
    const w=Math.round(frame.cssWidth),h=Math.round(frame.cssHeight),sizeKey=[w,h,this.quality.ratio].join('|');
    if(this.lastSize!==sizeKey){this.render.setPixelRatio(Math.min(devicePixelRatio||1,this.quality.ratio));this.render.setSize(w,h,false);this.render.domElement.style.width=w+'px';this.render.domElement.style.height=h+'px';this.lastSize=sizeKey;this.previewSize='';}
    this.render.setClearAlpha(1);this.render.render(this.scene,this.camera.camera);
+   this.metrics={frameMs:frame.dt,drawCalls:this.render.info.render.calls,triangles:this.render.info.render.triangles,models:this.models.size};
    this.render.domElement.style.display='block';this.game.classList.add('is-3d');this.game.dataset.renderMode='3d';this.game.dataset.arenaStage=key;this.game.dataset.graphicsQuality=this.pref==='auto'?this.autoLevel:this.pref;
    return transform;
   }catch(error){this.fail('3D konnte nicht gerendert werden. 2D-Modus aktiv.');console.warn(error);return null;}

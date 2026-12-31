@@ -15,7 +15,9 @@ export class BattleCamera{
   const extent=max-min,margin=Math.min(175,w*.23);
   let z=frame.reducedMotion?1:clamp(w/Math.max(1,extent+margin*2),1,1.14);
   if(alive.some(f=>f.kind==='sahur'||f.kind==='hagrid'||frame.ground-f.y>110))z=1;
-  const targetX=clamp((min+max)*.5,w/(2*z),w-w/(2*z)),targetY=h*.5;
+  // Lab close-up is explicitly opt-in; normal match camera remains stable.
+  if(frame.labClose&&frame.marker)z=frame.marker.kind==='hagrid'||frame.marker.kind==='sahur'?1.25:1.55;
+  const targetX=clamp(frame.labClose&&frame.marker?frame.marker.x:(min+max)*.5,w/(2*z),w-w/(2*z)),targetY=frame.labClose&&frame.marker?clamp(frame.ground-((frame.marker.kind==='hagrid'||frame.marker.kind==='sahur')?160:115),h/(2*z),h-h/(2*z)):h*.5;
   if(this.x==null){this.x=w*.5;this.y=h*.5;}
   const t=1-Math.exp(-Math.min(frame.dt||16.67,80)*.007);
   this.zoom+=(z-this.zoom)*t;this.x+=(targetX-this.x)*t;this.y+=(targetY-this.y)*t;

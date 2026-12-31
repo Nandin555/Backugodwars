@@ -1,14 +1,15 @@
 import { T,clamp } from './geometry.mjs';
 import { specialState,smooth } from './special-state.mjs';
+import {MotionTracker,damping,shortestAngle,attackCurve,locomotionPose,placeFoot} from './motion.mjs';
 const TAU=Math.PI*2;
 const wave=x=>Math.sin(Math.PI*clamp(x,0,1));
 const mix=(a,b,t)=>a+(b-a)*t;
-export function poseFor(f,ground,now,moving=0){
+export function poseFor(f,ground,now,moving=0,motion=null){
  const air=ground-f.y>7,active=f.attack>0,progress=active?clamp(1-f.attack/Math.max(1,f.attackMax),0,1):0;
  const dead=f.hp<=0,stunned=(f.stun||0)>0||(f.benommenTimer||0)>0,attack=f.attackType;
  const speed=Math.abs(moving),run=speed>3.8||f.mbappeTimer>0;
  const stride=Math.sin(now*(run?14:10)+f.x*.035)*Math.min(1,speed*.55);
- const base={state:'idle',bob:Math.sin(now*2.8)*.015,tilt:0,head:0,yaw:0,
+ const base={state:'idle',bob:Math.sin(now*2.8)*.015,tilt:0,head:0,yaw:0,spineX:0,spineY:0,spineZ:0,
   arms:[[-.04,0,-.15],[-.30,0,.13]],elbows:[-.25,-.85],legs:[[0,0,-.075],[-.045,0,.075]],knees:[.09,.13]};
  if(f.kind==='sahur'){base.arms=[[-.04,0,-.23],[-.06,0,.22]];base.elbows=[-.14,-.35];}
  else if(f.kind==='hagrid'||f.kind==='meienberger'){base.arms=[[-.14,0,-.24],[-.22,0,.25]];base.elbows=[-.42,-.58];}
@@ -22,17 +23,35 @@ export function poseFor(f,ground,now,moving=0){
   return base;
  }
  if(dead){return {...base,state:'defeat',tilt:-1.32,arms:[[.3,0,.5],[.5,0,-.7]],elbows:[-.1,-.3],legs:[[.2,0,.2],[.2,0,-.25]],knees:[.35,.38]};}
- if(speed>.14){base.state=run?'sprint':'walk';base.bob=Math.abs(stride)*.04;base.tilt=run?-.12:-.04;
-  base.legs[0][0]=stride*.66;base.legs[1][0]=-stride*.66;base.knees=[Math.max(0,-stride)*.72+.08,Math.max(0,stride)*.72+.08];
+ if(motion)locomotionPose(base,f,motion,now);
+ else if(speed>.14){base.state=run?'sprint':'walk';base.bob=-.06+Math.abs(stride)*.03;base.spineX=run?.17:.08;
+  base.legs[0][0]=stride*.60;base.legs[1][0]=-stride*.60;base.knees=[Math.max(0,-stride)*.62+.08,Math.max(0,stride)*.62+.08];
   base.arms[0][0]=-stride*.60;base.arms[1][0]=stride*.60;
  }
- if(air){base.state=f.vy<0?'jump':'fall';base.bob=0;base.legs=[[-.72,0,.10],[.31,0,-.10]];base.knees=[1.04,.77];base.arms=[[-.68,0,.36],[-.68,0,-.36]];base.elbows=[-.8,-.8];}
+ if(air){const rise=clamp(-(f.vy||0)/10,0,1),fall=clamp((f.vy||0)/10,0,1);
+  base.state=f.vy<0?'jump':'fall';base.bob=0;base.spineX=.12*rise-.08*fall;
+  base.legs=[[-.24-.54*rise,0,.09],[.18-.18*fall,0,-.09]];
+  base.knees=[.30+.94*rise,.35+.63*rise];base.arms=[[-.45-.55*rise,0,-.28],[-.45-.55*rise,0,.28]];base.elbows=[-.70,-.70];
+ }
+ if(motion?.getUp>.1&&!active&&!air){base.state='getUp';base.bob-=.12*motion.getUp;base.spineX=.25*motion.getUp;}
  if(f.block){base.state='guard';base.arms=[[-.75,0,.15],[-.75,0,-.15]];base.elbows=[-1.5,-1.5];}
  if(active&&!(f.kind==='hussein'&&f.mbappeTimer>0)){
-  const strike=wave(progress*1.65),recover=wave(progress);
+  const strike=attackCurve(progress,attack),recover=wave(progress),wind=wave(progress/.28),side=motion?.attackSide??1,opposite=1-side,sign=side===1?1:-1;
   base.state=attack==='j'?'punch':attack==='k'?'kick':attack==='q'?'jumpKick':'special';
-  if(attack==='j'){base.arms[1]=[-1.52*strike-.2,0,-.12];base.elbows[1]=-.88*(1-strike);base.yaw=.25*strike;base.tilt=-.12*strike;base.arms[0][0]=-.4;}
-  else if(attack==='k'||attack==='q'){base.legs[1]=[-1.65*strike-.10,0,-.15];base.knees[1]=.13+.78*(1-strike);base.arms=[[-.4,0,.36],[-.26,0,-.65]];base.tilt=.15*strike;}
+  if(attack==='j'){
+   // Alternate the cosmetic arm, keeping the authoritative attack identical.
+   const arc=motion?.attackVariant==='hook'?.32:0;
+   base.arms[side]=[-.48-1.06*strike+.25*wind,sign*arc*wind,sign*(.10+.15*wind-.16*strike)];
+   base.elbows[side]=-.88*(1-strike)-.12; base.arms[opposite]=[-.57,0,-sign*.15];base.elbows[opposite]=-1.28;
+   base.spineY=sign*(.34*strike-.19*wind);base.spineX=.13*strike;base.spineZ=sign*.05*strike;base.head=-sign*.035*strike;base.bob-=.055*strike;
+  }
+  else if(attack==='k'||attack==='q'){
+   const kickSide=side,other=opposite;
+   base.legs[kickSide]=[-.40-.98*strike-.44*wind,0,sign*.07];base.knees[kickSide]=.20+1.06*wind*(1-strike)+.4*(1-strike);
+   base.legs[other]=[-.12,0,-sign*.06];base.knees[other]=attack==='q'?.78:.20;
+   base.arms=[[-.58,0,-.36],[-.58,0,.36]];base.arms[kickSide][0]=.25*strike;base.elbows=[-.82,-.82];
+   base.spineX=-.16*strike;base.spineY=sign*.27*strike;base.bob-=attack==='q'?0:.06*wind;
+  }
   else {
    base.arms=[[-.9*recover-.25,0,.5*recover+.12],[-1.4*recover,0,-.42*recover-.12]];base.elbows=[-.75,-.65];base.tilt=-.12*recover;
    if(f.kind==='lorenzo'){const kick=wave((progress-.28)*2);base.legs[1][0]=-2*kick;base.knees[1]=.23;base.yaw=.5*kick;}
@@ -68,25 +87,37 @@ export function poseFor(f,ground,now,moving=0){
    case 'siegenthaler':base.arms=[[-.8,0,-.32],[-1.4*c-1.25*i,0,.35]];base.elbows=[-1.0,-.9*c];base.tilt=-.16*i;break;
   }
  }
- if(stunned){base.state='hit';base.tilt=.18*Math.sin(now*20);base.head=.14*Math.sin(now*19);}
+ if(stunned||motion?.hit>.28){const h=motion?.hit||.65;base.state='hit';base.spineX=-.18*h;base.spineZ=.17*h;base.head=.14*h;base.arms=[[-.65,0,-.24],[-.51,0,.24]];base.elbows=[-.68,-.78];base.bob-=.05*h;}
  if(f.hagridPhase==='charge'){base.state='special';base.bob=-.23;base.tilt=.27;base.legs=[[-.65,0,0],[-.65,0,0]];base.knees=[1.2,1.2];base.arms=[[-.65,0,.24],[-.65,0,-.24]];base.elbows=[-1.2,-1.2];}
  if(f.hagridPhase==='roll'){base.state='roll';base.flip=(48-(f.hagridTimer||0))*.22;base.legs=[[-1,0,0],[-1,0,0]];base.knees=[1.6,1.6];base.arms=[[-1,0,.2],[-1,0,-.2]];base.elbows=[-1.2,-1.2];}
  if(f.hagridPhase==='spellCharge'||f.hagridPhase==='spellBurst'){base.state='special';base.arms=[[-1.9,0,.4],[-1.9,0,-.4]];base.elbows=[-.4,-.4];}
  return base;
 }
 export function animate(model,f,frame,{preview=false,angle=0}={}){
- const t=frame.now*.001,dt=clamp(frame.dt||16.67,1,60)/1000;
- const dx=model.lastX==null?0:(f.x-model.lastX)*.01667/dt;model.lastX=f.x;
- const desired=poseFor(frame.winners?.has(f)?{...f,victory:true}:f,frame.ground,t,preview?0:dx),s=1-Math.exp(-dt*22);
- if(model.wasAir&&frame.ground-f.y<=7&&!preview)model.land=1;
- model.wasAir=frame.ground-f.y>7;model.land=Math.max(0,(model.land||0)-dt*6);
+ const dt=clamp(frame.dt??16.67,0,100)/1000,t=frame.now*.001;
+ const motion=model.motion||(model.motion=new MotionTracker());
+ if(frame.paused&&!frame.labMotion&&!frame.winners&&!preview&&model.lastRenderedPose)return model.lastRenderedPose;
+ motion.sample(f,frame,model.baseScale||1,{preview});
+ if(frame.labMotion&&frame.labMotionOverride&&f.id===frame.marker?.id){
+  const override=frame.labMotionOverride;
+  Object.assign(motion,override);
+  motion.cycle=override.cycle*(model.baseScale||1);
+  if(frame.labScrub)motion.phase=(.08+override.travel/(64*motion.cycle))%1;
+ }
+ const desired=poseFor(frame.winners?.has(f)?{...f,victory:true}:f,frame.ground,t,preview?0:motion.speed,preview?null:motion);
+ const s=frame.labScrub?1:damping(dt,desired.state==='punch'||desired.state==='kick'||desired.state==='jumpKick'?37:22);
  const blend=(o,key,value)=>{o[key]=mix(o[key],value,s);};
- model.root.rotation.order='ZYX';
- model.root.rotation.y=preview?angle:(f.dir<0?-1:1)*(.95+desired.yaw);
- model.root.rotation.z=preview?0:-(f.dir<0?-1:1)*(desired.flip||0);
- if(model.dummy){model.body.rotation.z=(f.stun||f.flash)>0?Math.sin(t*24)*.08:0;return;}
+ const spin=desired.flip!==undefined,locked=spin||['special','roll','punch','kick','jumpKick','guard'].includes(desired.state);
+ const facing=preview?1:locked?(f.dir<0?-1:1):motion.facing;
+ const targetYaw=preview?angle:facing*(.95+(desired.yaw||0));
+ // Smooth the shortest arc. Physics facing is separate from visible facing.
+ motion.yaw=preview||motion.yaw===null||frame.labScrub||spin?targetYaw:motion.yaw+shortestAngle(motion.yaw,targetYaw)*damping(dt,locked?32:19);
+ model.root.rotation.order='ZYX';model.root.rotation.y=motion.yaw;
+ model.root.rotation.z=preview?0:-facing*(desired.flip||0);
+ model.lastRenderedPose=desired;
+ if(model.dummy){model.body.rotation.z=(f.stun||f.flash||motion.hit)>0?Math.sin(t*24)*.08:0;return desired;}
  blend(model.body.rotation,'z',desired.tilt);
- const lift=desired.bob-(model.land||0)*.06+(desired.state==='roll'?.22:0)+(desired.state==='defeat'?.29:0);
+ const lift=desired.bob+(desired.state==='roll'?.22:0)+(desired.state==='defeat'?.29:0);
  // Rotate about the character's centre, never the planted foot. Counter
  // rotate the visual lift so an overhead kick cannot push the head below
  // the arena floor. The authoritative position stays unchanged.
@@ -98,12 +129,23 @@ export function animate(model,f,frame,{preview=false,angle=0}={}){
   model.body.position.x=0;model.body.position.z=0;
   blend(model.body.position,'y',lift);
  }
+ if(model.pivot){blend(model.pivot.rotation,'x',desired.spineX||0);blend(model.pivot.rotation,'y',desired.spineY||0);blend(model.pivot.rotation,'z',desired.spineZ||0);}
  blend(model.faceAnchor.rotation,'z',desired.head);
- blend(model.faceAnchor.rotation,'y',preview?Math.sin(t*.7)*.07:-Math.sign(f.dir||1)*.21);
+ blend(model.faceAnchor.rotation,'y',preview?Math.sin(t*.7)*.07:-facing*.13);
  for(let i=0;i<2;i++){
   const [a,e]=model.arms[i], [l,k,foot]=model.legs[i];
   ['x','y','z'].forEach((axis,j)=>{blend(a.rotation,axis,desired.arms[i][j]);blend(l.rotation,axis,desired.legs[i][j]);});
   blend(e.rotation,'x',desired.elbows[i]);blend(k.rotation,'x',desired.knees[i]);blend(foot.rotation,'x',-(l.rotation.x+k.rotation.x)*.24);
+ }
+ // Solve planted feet after torso and root have been updated. Special flips,
+ // airborne moves and knockdowns retain their authored poses.
+ const groundPose=!preview&&!motion.air&&!spin&&f.hp>0&&!['special','roll','victory','defeat','jump','fall','jumpKick'].includes(desired.state);
+ if(groundPose){
+  model.body.updateWorldMatrix(true,false);
+  for(let i=0;i<2;i++){
+   if(desired.state==='kick'&&i===motion.attackSide)continue;
+   placeFoot(model,i,frame,motion,desired.state==='kick'?.92:1,{stationary:['hit','guard','kick'].includes(desired.state)});
+  }
  }
  const blink=(t+(model.def.height||0))%4.3;
  const hit=desired.state==='hit',defeat=desired.state==='defeat',victory=desired.state==='victory',strike=['punch','kick','jumpKick','special'].includes(desired.state);
@@ -123,5 +165,6 @@ export function animate(model,f,frame,{preview=false,angle=0}={}){
  if(model.prop){blend(model.prop.rotation,'z',-.35-(strike?.6:0));}
  if(model.bread)model.bread.visible=!!(f.hp>0&&(f.baguetteReady||f.baguetteSwing||preview));
  if(model.aura){model.aura.visible=f.hp>0&&(model.def.kind==='goldenBacku'||f.mbappeTimer>0||sp?.phase==='charge');model.aura.rotation.z=t*1.3;model.aura.material.opacity=.55+.14*Math.sin(t*4);}
- model.root.userData.animation=model.land>.3&&desired.state==='idle'?'land':desired.state;
+ model.root.userData.animation=motion.land>.3&&desired.state==='idle'?'land':desired.state;
+ return desired;
 }
