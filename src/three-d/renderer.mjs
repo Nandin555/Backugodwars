@@ -127,8 +127,8 @@ export class ArenaRenderer{
    if(now-this.menuFrame<50)return;const dt=now-this.menuFrame||50;this.menuFrame=now;
    try{
     if(this.previewDirty){for(const pick of document.querySelectorAll('.pick[data-pick]')){const canvas=pick.querySelector('canvas');if(canvas&&CHARACTERS[pick.dataset.pick])this.paintPreview(canvas,pick.dataset.pick,.52,now,dt,true);}this.previewDirty=false;}
-    for(const c of document.querySelectorAll('.shop-avatar[data-kind]'))if(visibility(c)){
-     let data=this.shopRendered.get(c);if(!data){data={angle:.55,dirty:true,last:null};this.shopRendered.set(c,data);c.tabIndex=0;c.setAttribute('aria-label','3D-Shopvorschau – ziehen oder Pfeiltasten zum Drehen');
+    for(const c of document.querySelectorAll('.shop-avatar[data-kind], .gallery-avatar[data-kind]'))if(visibility(c)){
+     let data=this.shopRendered.get(c);if(!data){data={angle:.55,dirty:true,last:null};this.shopRendered.set(c,data);c.tabIndex=0;c.setAttribute('aria-label','3D-Charaktervorschau – ziehen oder Pfeiltasten zum Drehen');
       c.addEventListener('pointerdown',e=>{data.last=e.clientX;c.setPointerCapture(e.pointerId);});c.addEventListener('pointermove',e=>{if(data.last!=null){data.angle+=(e.clientX-data.last)*.015;data.last=e.clientX;data.dirty=true;}});
       for(const e of ['pointerup','pointercancel','lostpointercapture'])c.addEventListener(e,()=>{data.last=null;});
       c.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();data.angle+=(e.key==='ArrowLeft'?-.25:.25);data.dirty=true;}});

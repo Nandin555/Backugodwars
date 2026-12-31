@@ -60,6 +60,7 @@ const server=createServer(async(req,res)=>{
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('https://cdn.jsdelivr.net/**',route=>route.abort());
   await page.goto(base);await page.waitForFunction(()=>window.Arena3D&&!window.Arena3D.failed,{},{timeout:60000});
   await page.waitForFunction(()=>window.Arena3D.previewCharacter!==null,{},{timeout:60000});const portrait=await page.locator('#featurePortrait').boundingBox(),art=await page.locator('.feature-art').boundingBox();assert.ok(portrait.height<=art.height+2 && portrait.width<=art.width+2,'Portrait must fit its viewport');await page.screenshot({path:'arena-3d-menu-'+viewport.width+'.png'});
+  if(viewport.width===1180){await page.locator('#bossGallery summary').click();await page.waitForFunction(()=>['sahur','michelus','meienberger','siegenthaler','hagrid'].every(k=>window.Arena3D.previewModels.has(k)),{},{timeout:60000});assert.equal(await page.locator('.gallery-avatar').count(),5);await page.locator('#bossGallery summary').click();}
   await page.locator('#trainingBtn').click();await page.waitForFunction(()=>document.querySelector('#game').dataset.renderMode==='3d',{},{timeout:60000});
   assert.equal(await page.locator('#arena3d').isVisible(),true);
   await page.keyboard.press('j');await page.keyboard.press('k');await page.keyboard.press('l');await page.keyboard.press('w');

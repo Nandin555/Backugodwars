@@ -30,7 +30,7 @@ function hairCap(style){
   for(let row=0;row<=rings;row++)for(let col=0;col<=steps;col++){
    const a=col/steps*Math.PI*2,front=Math.cos(a),max=1.62-.55*front+.10*Math.sin(a*3)*(style==='sidepart'?1:.3),p=row/rings*max;
    const variation=1+.016*Math.sin(a*9+row*.93)*Math.sin(p);
-   positions.push(Math.sin(a)*Math.sin(p)*.49*variation,.075+Math.cos(p)*.49*variation,Math.cos(a)*Math.sin(p)*.422*variation);
+   positions.push(Math.sin(a)*Math.sin(p)*.512*variation,.079+Math.cos(p)*.505*variation,Math.cos(a)*Math.sin(p)*.455*variation);
    uv.push(col/steps,row/rings);
    if(row<rings&&col<steps){const j=row*(steps+1)+col;indices.push(j,j+steps+1,j+1,j+1,j+steps+1,j+steps+2);}
   }

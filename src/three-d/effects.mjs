@@ -55,7 +55,7 @@ function fxModel(key){
 export class Effects3D{
  constructor(scene){
   this.root=group(scene);this.projectiles=new Pool(this.root,projectileModel);this.specials=new Pool(this.root,fxModel);
-  this.discs=new Pool(this.root,k=>disc(k==='hero'?0x75efdd:k==='hazard'?0xffbc58:k==='spell'?0xc18aff:0x88d3eb,.7));
+  this.discs=new Pool(this.root,k=>disc(k==='hero'?0x75efdd:k==='hazard'?0xffbc58:k==='spell'?0xc18aff:k==='opponent'?0xffb575:0x88d3eb,k==='ally'||k==='opponent'?.39:.7));
   this.hearts=new Pool(this.root,()=>{const g=new T.Group();mesh(g,heartGeometry,mat(0xf75d83,.48,.05,.15));return g;});
   this.areas=new Pool(this.root,()=>{const g=new T.Group();ell(g,mat(0xe7f8ff,.34,.02,.08),0,.035,0,1,.026,.39);return g;});
   this.max=100;const g=new T.BufferGeometry(),positions=new Float32Array(this.max*3),colors=new Float32Array(this.max*3);
@@ -74,6 +74,10 @@ export class Effects3D{
   for(const a of frame.areas.slice(0,12)){const o=this.areas.get('milk');set(o,a.x,frame.ground);o.scale.setScalar(Math.max(.2,(a.radius||30)/64));}
   for(const h of frame.hearts.slice(0,8)){const o=this.hearts.get('heart');set(o,h.x,h.y+Math.sin(now*3)*4,.13);o.rotation.y=now*1.9;}
   if(frame.marker){const o=this.discs.get('hero');set(o,frame.marker.x,frame.ground);o.scale.set(.43,1,.70);}
+  for(const f of frame.fighters)if(f.hp>0&&f!==frame.marker&&f.kind!=='trainingDummy'&&f.kind!=='basileClone'){
+   const hostile=f.team==='boss'||frame.duel&&f.team==='remote',o=this.discs.get(hostile?'opponent':'ally');set(o,f.x,frame.ground);
+   const r=f.team==='boss'?.60:.40;o.scale.set(r,1,r*1.6);
+  }
   if(frame.hazard){const o=this.discs.get('hazard');set(o,frame.hazard.x,frame.ground);o.scale.set(.63+.15*Math.sin(now*10),1,1.05);}
   for(const f of frame.fighters){
    if(f.hp<=0)continue;

@@ -1,6 +1,6 @@
 # Legends of the Arena – 3D presentation
 
-The 3D overhaul is an additive presentation layer. The existing browser game, fixed-step local combat simulation, profile keys, existing shop prices and the authoritative online server remain intact. All characters remain in the existing roster; bosses are not made purchasable.
+The 3D overhaul is an additive presentation layer. The existing browser game, fixed-step local combat simulation, profile keys, existing shop prices and the authoritative online server remain intact. All characters remain in the existing roster; bosses are not made purchasable. A separate rotatable boss gallery makes the five campaign opponents inspectable in the menu.
 
 ## Modules
 

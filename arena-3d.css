@@ -45,3 +45,10 @@
 /* A flex viewport avoids intrinsic canvas height forcing a clipped CSS grid track. */
 #menu .feature-art{display:flex;align-items:center;justify-content:center;min-height:0}
 #menu #featurePortrait{flex:0 1 auto;width:auto;height:100%;max-width:100%;max-height:100%;object-fit:contain;aspect-ratio:1;display:block}
+#menu .pick.locked .avatar-preview{filter:brightness(.88)}
+.boss-gallery-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-top:10px}
+.boss-gallery-card{min-width:0;background:linear-gradient(150deg,#344759,#172332);border:1px solid #81c4d12b;border-radius:9px;display:grid;justify-items:center;gap:5px;text-align:center;padding:7px}
+.boss-gallery-card .gallery-avatar{width:auto;height:100px;max-width:100%;object-fit:contain;touch-action:pan-y;cursor:grab}
+.boss-gallery-card strong{font-size:10px;overflow-wrap:anywhere;color:#e5edf3}
+.boss-gallery-card span{font-size:10px;color:#a6ccd7}
+@media(min-width:701px) and (min-height:481px){#menu .arena-header{margin-bottom:19px}#menu .arena-header .logo{font-size:clamp(35px,4.7vw,60px)}#menu .arena-feature{gap:10px;padding:17px}#menu .actions{gap:6px}#menu .actions button{min-height:41px}#menu .actions #start{min-height:50px}}
