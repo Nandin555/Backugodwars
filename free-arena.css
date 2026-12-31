@@ -9,3 +9,6 @@
 
 .touch-settings{border:1px solid #b7d8dd32;padding:10px 12px;border-radius:10px;font-size:12px;color:#c4d8df}.touch-settings summary{cursor:pointer;font-weight:700}.touch-settings label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:11px 0}.touch-settings input{width:45%;accent-color:#9bf0cb}.touch-settings .secondary{width:100%;font-size:11px;padding:8px}
 .mobile-controls #joystick{opacity:var(--touch-opacity,1);transform:translateX(var(--touch-inset,0px)) scale(var(--touch-size,1));transform-origin:bottom left}.mobile-controls .sprint{opacity:var(--touch-opacity,1);transform:translateX(var(--touch-inset,0px));}.mobile-controls #right-controls{opacity:var(--touch-opacity,1);transform:translateX(calc(-1 * var(--touch-inset,0px))) scale(var(--touch-size,1));transform-origin:bottom right}
+/* Keep gameplay hints clear of the character and crosshair in both orientations. */
+#nearby{top:33%;max-width:68vw;font-size:clamp(10px,1.5vw,12px);padding:5px 10px}
+@media(max-height:440px) and (orientation:landscape){#nearby{top:29%;max-width:55vw}}

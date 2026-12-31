@@ -29,4 +29,6 @@ jobs:
         if: success()
         with:
           name: pulse-arena-browser-screenshot
-          path: pulse-arena-smoke.png
+          path: |
+            pulse-arena-smoke.png
+            pulse-arena-desktop.png

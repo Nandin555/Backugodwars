@@ -50,6 +50,31 @@ async function run(){
   assert.deepEqual(errors,[]);
   console.log('PASS: existing menu links, WebGL, character selection, mobile impulse, building, pause, return');
   await context.close();
+  const desktop=await browser.newContext({viewport:{width:1280,height:800}});
+  await desktop.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());
+  const old=await desktop.newPage(),legacyErrors=[];old.on('pageerror',e=>legacyErrors.push(e.message));
+  await old.goto(base);
+  await old.locator('#onlineMenuBtn').click();await old.locator('#onlineScreen').waitFor({state:'visible'});
+  await old.locator('#onlineBack').click();await old.locator('#onlineScreen').waitFor({state:'hidden'});
+  await old.locator('details:has(#arenaGraphics)>summary').click();
+  await old.selectOption('#arenaGraphics','2d');
+  await old.locator('#start').click();await old.locator('#game').waitFor({state:'visible'});
+  await old.locator('#exit').click();await old.locator('#menu').waitFor({state:'visible'});
+  if(!(await old.locator('#arenaGraphics').isVisible()))await old.locator('details:has(#arenaGraphics)>summary').click();
+  await old.selectOption('#arenaGraphics','low');
+  await old.locator('#start').click();await old.locator('#game').waitFor({state:'visible'});
+  await old.locator('#exit').click();await old.locator('#menu').waitFor({state:'visible'});
+  await old.locator('#freeArenaBtn').click();await old.waitForURL('**/free-arena.html?hero=*');
+  await old.locator('#hero option').first().waitFor({state:'attached'});
+  await old.selectOption('#quality','medium');await old.locator('#start').click();
+  await old.waitForFunction(()=>document.getElementById('game').dataset.graphics==='medium',{},{timeout:45000});
+  await old.keyboard.press('KeyB');await old.waitForFunction(()=>document.getElementById('buildState').textContent.includes('bereit'));
+  await old.keyboard.press('KeyF');await old.waitForFunction(()=>Number(document.getElementById('materials').textContent)===6);
+  await old.keyboard.press('KeyB');await old.keyboard.down('KeyW');await old.waitForTimeout(600);await old.keyboard.up('KeyW');
+  await old.screenshot({path:'pulse-arena-desktop.png'});
+  assert.deepEqual(legacyErrors,[]);
+  console.log('PASS: online menu opens and closes, classic career 2D/3D starts and exits, desktop arena keyboard');
+  await desktop.close();
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});
