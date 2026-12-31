@@ -55,3 +55,8 @@ test('AI remains inside playable bounds, uses independent inputs and finishes ma
   const s=make({difficulty});for(let i=0;i<12000&&!s.finished;i++)step(s,{x:0,z:0});assert.ok(s.finished);assert.ok(Number.isFinite(s.cpu.x)&&Math.abs(s.cpu.x)<LIMIT);assert.equal(s.player.pulses,0);assert.ok(s.cpu.walk>1);assert.ok(s.builds.length<=80);
  }
 });
+
+test('foley steps follow movement and phase announcements are emitted once',()=>{
+ const s=make();run(s,60,{z:1});const steps=drainEvents(s).filter(e=>e.type==='step'&&e.actor===s.player);assert.ok(steps.length>=2);assert.ok(steps.every(e=>['gym','school','stadium','forest'].includes(e.surface)));
+ s.elapsed=34.99;step(s);step(s);assert.equal(drainEvents(s).filter(e=>e.type==='zone').length,1);
+});

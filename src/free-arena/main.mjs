@@ -135,6 +135,8 @@ function events(){
   if(e.type==='pulse')audio?.play('specialRelease',{...opts,character:'backu',pitch:1.4});
   else if(e.type==='tag'){audio?.play('hit',{...opts,volume:.55});if(local)showToast('ENERGIE VERLOREN',.7);else showToast('TREFFER · +1',.8);}
   else if(e.type==='jump'||e.type==='land')audio?.play(e.type,opts);
+  else if(e.type==='step'&&(local||Math.hypot(e.actor.x-match.player.x,e.actor.z-match.player.z)<9))audio?.play('step',{...opts,surface:e.surface,volume:local?.28:.12});
+  else if(e.type==='zone'){audio?.play('confirm',{volume:.45});showToast(e.phase===165?'FINALE ZONE':'NEUE ZONENPHASE',2.1);}
   else if(['pickup','crate','item','build','ready'].includes(e.type)){audio?.play(e.type==='build'?'ui':'confirm',opts);if(local&&e.type==='pickup')showToast(({heal:'HEILUNG',shield:'SCHILD',material:'MATERIAL +5',charge:'ENERGIE',boost:'TEMPO'})[e.kind]||'GESAMMELT');}
   else if(e.type==='charge')audio?.play('charge',opts);
  }
@@ -143,7 +145,7 @@ function showResult(){
  if(!match?.result)return;const r=match.result;const saved=saveResult(storage,match);game.dataset.state='finished';clearInput();if(document.pointerLockElement)document.exitPointerLock();
  $('resultTitle').textContent=r.won?'SIEG!':r.draw?'UNENTSCHIEDEN':'RUNDE BEENDET';
  $('resultSubtitle').textContent=CHARACTERS[match.player.kind].name+' · '+CHARACTERS[match.cpu.kind].name;
- $('resultStats').replaceChildren(...[[Math.floor(r.elapsed/60)+':'+String(Math.floor(r.elapsed)%60).padStart(2,'0'),'Matchdauer'],[r.tags,'Energietreffer'],[r.pulses?Math.round(100*r.tags/r.pulses)+'%':'—','Trefferquote'],[r.collected,'Gesammelt'],[r.built,'Bauteile'],[r.hp,'Verbleibende HP']].map(([v,label])=>{const d=document.createElement('div'),b=document.createElement('b'),span=document.createElement('span');b.textContent=v;span.textContent=label;d.append(b,span);return d;}));
+ $('resultStats').replaceChildren(...[[Math.floor(r.elapsed/60)+':'+String(Math.floor(r.elapsed)%60).padStart(2,'0'),'Matchdauer'],[r.tags,'Energietreffer'],[r.pulses?Math.round(100*r.tags/r.pulses)+'%':'—','Trefferquote'],[r.collected,'Gesammelt'],[r.materialCollected,'Material'],[r.itemsUsed,'Gegenstände genutzt'],[r.built,'Bauteile'],[r.hp,'Verbleibende HP'],[Math.round(r.skill*100)+'/100','CPU-Niveau']].map(([v,label])=>{const d=document.createElement('div'),b=document.createElement('b'),span=document.createElement('span');b.textContent=v;span.textContent=label;d.append(b,span);return d;}));
  $('reward').textContent=saved?'+'+r.coins+' Arena-Münzen · gespeichert':'Belohnung konnte nicht lokal gespeichert werden.';
  $('results').hidden=false;audio?.play(r.won?'win':'lose');finishedAt=performance.now();
 }

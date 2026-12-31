@@ -39,7 +39,7 @@ const randKind=(r)=>['heal','shield','material','charge','boost'][Math.floor(r()
 export function makeMatch({hero='backu',opponent,difficulty='adaptive',history=[],seed=Date.now(),id=String(seed)}={}){
  const random=rng(seed),player=HEROES.includes(hero)?hero:'backu',choices=HEROES.filter(x=>x!==player);
  const other=choices.includes(opponent)?opponent:choices[Math.floor(random()*choices.length)];
- const make=(kind,x,z,yaw)=>({kind,x,z,y:0,vy:0,yaw,vx:0,vz:0,hp:100,shield:0,charge:6,charging:0,materials:8,inventory:{heal:0,shield:0,boost:0},boost:0,cool:0,flash:0,tags:0,pulses:0,collected:0,built:0,grounded:true,walk:0,lastPulse:0,defeated:false});
+ const make=(kind,x,z,yaw)=>({kind,x,z,y:0,vy:0,yaw,vx:0,vz:0,hp:100,shield:0,charge:6,charging:0,materials:8,inventory:{heal:0,shield:0,boost:0},boost:0,cool:0,flash:0,tags:0,pulses:0,collected:0,materialCollected:0,itemsUsed:0,built:0,grounded:true,walk:0,stepDistance:0,lastPulse:0,defeated:false});
  return {id,random,elapsed:0,finished:false,result:null,skill:difficulty==='adaptive'?adaptSkill(history):(DIFFICULTIES[difficulty]??.43),difficulty,
   player:make(player,-21,10,Math.PI/2),cpu:make(other,23,-10,-Math.PI/2),pickups:PICKUP_PLAN.map(([x,z,kind],i)=>({id:'p'+i,x,z,kind,active:true})),
   crates:CRATE_PLAN.map(([x,z],i)=>({id:'c'+i,x,z,kind:randKind(random),open:false})),builds:[],pulses:[],events:[],zone:28,
@@ -86,10 +86,11 @@ function move(s,a,input,dt){
  if(a.grounded&&input.jump){a.vy=7;a.grounded=false;emit(s,'jump',a);}
  a.vy-=18*dt;a.y+=a.vy*dt;
  if(a.y<=floor){if(!a.grounded)emit(s,'land',a);a.y=floor;a.vy=0;a.grounded=true;}else a.grounded=false;
- a.walk+=Math.hypot(a.vx,a.vz)*dt;
+ const walked=Math.hypot(a.vx,a.vz)*dt;a.walk+=walked;
+ if(a.grounded&&walked>.008){a.stepDistance+=walked;if(a.stepDistance>=.88){a.stepDistance%=.88;const surface=HOUSES.some(h=>contains(h,a.x,a.z))?'gym':Math.abs(a.x+5)<2.4||Math.abs(a.z+7)<2.5?'school':a.x>8.5&&a.z>7.5&&a.z<24.5?'stadium':'forest';emit(s,'step',a,{surface});}}else if(!a.grounded)a.stepDistance=0;
 }
 function applyPickup(s,a,kind){
- if(kind==='material')a.materials=Math.min(40,a.materials+5);
+ if(kind==='material'){const before=a.materials;a.materials=Math.min(40,a.materials+5);a.materialCollected+=a.materials-before;}
  else if(kind==='charge')a.charge=6;
  else a.inventory[kind]=Math.min(3,(a.inventory[kind]||0)+1);
  a.collected++;emit(s,'pickup',a,{kind});
@@ -103,7 +104,7 @@ export function interact(s,a){
 export function useItem(s,a,kind){
  if(!(a.inventory[kind]>0)||!['heal','shield','boost'].includes(kind))return false;
  if(kind==='heal'&&a.hp>=100||kind==='shield'&&a.shield>=50)return false;
- a.inventory[kind]--;
+ a.inventory[kind]--;a.itemsUsed++;
  if(kind==='heal')a.hp=Math.min(100,a.hp+28);else if(kind==='shield')a.shield=Math.min(50,a.shield+25);else a.boost=8;
  emit(s,'item',a,{kind});return true;
 }
@@ -188,12 +189,12 @@ function tickActor(s,a,input,dt){
  if(Math.hypot(a.x,a.z)>s.zone){a.hp=Math.max(0,a.hp-dt*6);if(a.hp===0)a.defeated=true;}
 }
 export function step(s,input={},dt=1/60){
- if(s.finished)return s;dt=clamp(Number(dt)||0,0,.05);s.elapsed+=dt;s.zone=zoneRadius(s.elapsed);
+ if(s.finished)return s;dt=clamp(Number(dt)||0,0,.05);const before=s.elapsed;s.elapsed+=dt;s.zone=zoneRadius(s.elapsed);for(const phase of [35,65,95,130,165])if(before<phase&&s.elapsed>=phase)emit(s,'zone',s.player,{phase});
  tickActor(s,s.player,input,dt);tickActor(s,s.cpu,aiInput(s,dt),dt);stepPulses(s,dt);
  if(s.player.hp<=0||s.cpu.hp<=0||s.elapsed>=ROUND_TIME){
   s.finished=true;const playerScore=s.player.hp+s.player.shield,cpuScore=s.cpu.hp+s.cpu.shield;
   const won=s.player.hp>0&&(s.cpu.hp<=0||playerScore>cpuScore),draw=s.player.hp===s.cpu.hp&&playerScore===cpuScore;
-  s.result={won,draw,elapsed:s.elapsed,tags:s.player.tags,pulses:s.player.pulses,collected:s.player.collected,built:s.player.built,hp:Math.ceil(s.player.hp),coins:won?35:draw?18:12,skill:s.skill};
+  s.result={won,draw,elapsed:s.elapsed,tags:s.player.tags,pulses:s.player.pulses,collected:s.player.collected,materialCollected:s.player.materialCollected,itemsUsed:s.player.itemsUsed,built:s.player.built,hp:Math.ceil(s.player.hp),coins:won?35:draw?18:12,skill:s.skill};
   emit(s,'finish',s.player,{won,draw});
  }
  return s;
