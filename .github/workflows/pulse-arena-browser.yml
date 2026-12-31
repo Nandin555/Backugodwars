@@ -1,0 +1,32 @@
+name: Pulse Arena browser smoke
+on:
+  push:
+    branches: [pulse-arena-3d-20261231, main]
+    paths:
+      - 'src/free-arena/**'
+      - 'free-arena.*'
+      - 'arena-mode-picker.js'
+      - 'index.html'
+      - 'tests/free-arena-browser.cjs'
+      - '.github/workflows/pulse-arena-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test server/free-arena.test.mjs
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/free-arena-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: pulse-arena-browser-screenshot
+          path: pulse-arena-smoke.png

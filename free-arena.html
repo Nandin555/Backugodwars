@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102738"><title>Legends of the Arena · Pulse Arena</title><link rel="stylesheet" href="free-arena.css"></head>
+<body>
+<main id="landing">
+ <header class="nav"><a class="back" href="./">← Hauptmenü</a><div class="wordmark">LEGENDS <b>OF THE ARENA</b></div><span class="offline">OFFLINE · CPU</span></header>
+ <section class="home">
+  <div class="hero">
+   <div class="landscape" aria-hidden="true"><i class="sun"></i><i class="cloud c1"></i><i class="cloud c2"></i><i class="mount m1"></i><i class="mount m2"></i><i class="hill h1"></i><i class="hill h2"></i><i class="tower t1"></i><i class="tower t2"></i><i class="tower t3"></i><i class="road"></i></div>
+   <div class="hero-copy"><span class="eyebrow">NEUER SPIELMODUS</span><h1>PULSE<br><em>ARENA</em></h1><p>Eine frei begehbare 3D-Welt. Sammle Energie, baue Plattformen und triff deinen Rivalen mit stylisierten Energieimpulsen.</p><div class="hero-stats"><span>1 vs CPU</span><span>3 MIN</span><span>4 BAUTEILE</span></div></div>
+  </div>
+  <div class="setup">
+   <div class="section-heading"><span>SPIELVORBEREITUNG</span><h2>Dein nächstes Match</h2></div>
+   <label>Dein Charakter<select id="hero"></select></label>
+   <label>CPU-Rivale<select id="opponent"></select></label>
+   <label>Schwierigkeitsgrad<select id="difficulty"><option value="adaptive">Adaptiv</option><option value="beginner">Anfänger</option><option value="normal">Normal</option><option value="hard">Schwer</option><option value="expert">Experte</option></select></label>
+   <div class="skill"><span id="skillLabel">CPU passt sich deinen Runden an</span><div class="skill-track"><i id="skillFill"></i></div></div>
+   <label>Grafikqualität<select id="quality"><option value="auto">Automatisch</option><option value="low">Niedrig</option><option value="medium">Mittel</option><option value="high">Hoch</option></select></label>
+   <details class="touch-settings"><summary>Touch-Steuerung anpassen</summary><label>Tastengrösse <input id="touchSize" type="range" min="90" max="120" value="100"></label><label>Deckkraft <input id="touchOpacity" type="range" min="45" max="100" value="100"></label><label>Abstand vom Rand <input id="touchInset" type="range" min="0" max="24" value="0"></label><button id="touchReset" type="button" class="secondary">Zurücksetzen</button></details>
+   <button id="start" class="primary">ARENA STARTEN <span>→</span></button>
+   <p class="hint">PC: WASD + Maus · Touch: Joystick + Kamerafläche · Controller unterstützt</p>
+   <p id="error" class="error" hidden role="alert"></p>
+  </div>
+ </section>
+ <section class="brief"><div><span>01</span><h3>Erkunden</h3><p>Häuser, Sportplatz, Park und Brücke.</p></div><div><span>02</span><h3>Sammeln & bauen</h3><p>Material, Schilde, Energie und mobile Bauteile.</p></div><div><span>03</span><h3>Rivalen übertreffen</h3><p>Bleib in der Zone und sammle Punkte.</p></div></section>
+</main>
+<section id="game" hidden aria-label="Pulse Arena">
+ <canvas id="world" aria-label="3D-Spielwelt"></canvas>
+ <div id="hud">
+  <div class="fighter local"><span id="heroName">BACKU</span><div class="health"><i id="hp"></i></div><div class="shield"><i id="shield"></i></div><small id="heroVitals">100 HP</small></div>
+  <div class="clock"><span id="time">3:00</span><small id="zoneStatus">ZONE STABIL</small></div>
+  <div class="fighter rival"><span id="cpuName">CPU</span><div class="health"><i id="cpuHp"></i></div><div class="shield"><i id="cpuShield"></i></div><small id="cpuVitals">100 HP</small></div>
+ </div>
+ <div class="top-actions"><button id="sound" aria-label="Sound ein oder aus">♪</button><button id="pause" aria-label="Pause">Ⅱ</button></div>
+ <div id="map-wrap"><canvas id="minimap" width="180" height="180" aria-label="Minikarte"></canvas><span>SKYLINE PARK</span></div>
+ <div id="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+ <div id="toast" role="status"></div>
+ <div id="nearby"></div>
+ <div id="build-panel" hidden><div id="build-types"><button data-build="wall" aria-pressed="true">▥<small>Wand</small></button><button data-build="floor" aria-pressed="false">▱<small>Boden</small></button><button data-build="ramp" aria-pressed="false">◢<small>Rampe</small></button><button data-build="roof" aria-pressed="false">⌂<small>Dach</small></button></div><span id="buildState"></span><button id="rotateBuild">↻ Drehen</button></div>
+ <div class="inventory" id="inventory">
+  <div class="energy-card"><div class="inventory-label">PULSE <b id="energyCount">6/6</b></div><div class="battery" id="battery"><i></i><i></i><i></i><i></i><i></i><i></i></div><button id="charge">Aufladen <small>R</small></button></div>
+  <div class="inventory-slots"><button data-item="heal" aria-label="Heilung"><span class="inv-icon heal">+</span><b id="healCount">0</b><small>1 · Heilung</small></button><button data-item="shield" aria-label="Schild"><span class="inv-icon shieldIcon">⬟</span><b id="shieldCount">0</b><small>2 · Schild</small></button><button data-item="boost" aria-label="Tempo"><span class="inv-icon boost">ϟ</span><b id="boostCount">0</b><small>3 · Tempo</small></button><div class="materials"><span class="inv-icon">▤</span><b id="materials">8</b><small>Material</small></div></div>
+ </div>
+ <div id="keyboard-help">WASD · Maustaste: Impuls · Leertaste: Sprung · E: Sammeln · B: Bauen · Q: Drehen</div>
+ <div class="mobile-controls">
+  <div id="joystick" aria-label="Bewegen"><div id="joyKnob"></div></div>
+  <button id="sprint" class="sprint" aria-label="Sprinten">»<small>Sprint</small></button>
+  <div id="right-controls">
+   <button id="aim" aria-label="Fokus">◎<small>Fokus</small></button><button id="jump" aria-label="Springen">↑<small>Sprung</small></button>
+   <button id="interact" aria-label="Sammeln">✦<small>Sammeln</small></button><button id="buildToggle" aria-label="Bauen" aria-pressed="false">▥<small>Bauen</small></button>
+   <button id="action" class="action" aria-label="Energieimpuls">ϟ<small id="actionLabel">IMPULS</small></button>
+  </div>
+ </div>
+ <div id="pause-panel" class="overlay" hidden><div class="dialog"><span>SPIEL PAUSIERT</span><h2>Durchatmen.</h2><button id="resume" class="primary">WEITERSPIELEN</button><button id="quit" class="secondary">ZURÜCK ZUR AUSWAHL</button></div></div>
+ <div id="results" class="overlay" hidden><div class="dialog result-card"><span>RUNDE BEENDET</span><h2 id="resultTitle">SIEG!</h2><p id="resultSubtitle"></p><div id="resultStats" class="result-stats"></div><p id="reward"></p><button id="replay" class="primary">NOCH EINE RUNDE</button><button id="return" class="secondary">ZUR MODUSAUSWAHL</button><a href="./">Hauptmenü</a></div></div>
+</section>
+<script src="arena-audio.js"></script><script type="module" src="src/free-arena/main.mjs"></script>
+</body></html>
