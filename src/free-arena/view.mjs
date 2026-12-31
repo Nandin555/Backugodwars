@@ -2,7 +2,7 @@
 import {T,mat,box,cyl,ell,ring,mesh,group,geo,glow,seeded} from '../three-d/geometry.mjs';
 import {createCharacter,CHARACTERS} from '../three-d/characters.mjs';
 import {damping,shortestAngle,motionStyle} from '../three-d/motion.mjs';
-import {LIMIT,HOUSES,TREES,STATIC_COLLIDERS,WALKWAY,HILL,buildBounds,physicalWalls,contains,clamp} from './core.mjs';
+import {LIMIT,HOUSES,TREES,STATIC_COLLIDERS,WALKWAY,HILL,buildBounds,physicalWalls,contains,surfaceHeight,clamp} from './core.mjs';
 const color={heal:0xff727c,shield:0x6cb3ff,material:0xffce70,charge:0xa5ffca,boost:0xc89cff};
 const dark=mat(0x233542,.72,.18),grass=mat(0x75a77a,.94,0,0,'fabric'),stone=mat(0xacc3bf,.92,0,0,'stone'),road=mat(0x626f82,.9,0,0,'stone'),wood=mat(0x9d6b48,.88,0,0,'wood'),white=mat(0xeaf2dc,.8),glass=mat(0x72c6db,.3,.20,.09);
 const beam=mat(0x4d6170,.64,.26),cyan=mat(0x6df5ef,.32,.2,.7);
@@ -72,6 +72,14 @@ function crate(parent,c){
  const lid=group(g,0,.75,-.52);box(lid,mat(0xc2924f,.55,.28),0,.08,.52,1.33,.18,1.10);box(lid,dark,0,.19,.52,.20,.04,1.09);
  return {g,lid};
 }
+// Soft contact shadows remain available even when expensive shadow maps are off.
+function contactShadow(parent){
+ const n=48,data=new Uint8Array(n*n*4);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const r=Math.hypot((x+.5-n/2)/(n/2),(y+.5-n/2)/(n/2)),p=(y*n+x)*4;data[p]=24;data[p+1]=42;data[p+2]=39;data[p+3]=Math.round(145*Math.pow(Math.max(0,1-r*r),2));}
+ const tex=new T.DataTexture(data,n,n);tex.needsUpdate=true;
+ const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,opacity:.85,toneMapped:false});
+ const shadow=mesh(parent,geo('pulse-contact-plane',()=>new T.PlaneGeometry(1,1)),m,0,.02,0,1.7,1.25,1);shadow.rotation.x=-Math.PI/2;shadow.castShadow=false;shadow.receiveShadow=false;return shadow;
+}
 function makeEmitter(model){
  // A toy-like floating energy ring, not a representation of a firearm.
  const g=group(model.hands[1],0,-.05,.14),m=mat(0x21495a,.45,.38);
@@ -108,7 +116,7 @@ export class ArenaView{
   this.sun.shadow.camera.left=-32;this.sun.shadow.camera.right=32;this.sun.shadow.camera.top=32;this.sun.shadow.camera.bottom=-32;this.sun.shadow.camera.far=85;this.sun.shadow.normalBias=.045;
   this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.setQuality(quality);
   this.world=group(this.scene);this.actors=group(this.scene);this.fx=group(this.scene);
-  this.crowns=[];this.roofs=[];this.tokens=new Map();this.crates=new Map();this.builds=new Map();this.pulses=[];this.flashes=[];this.preview=null;this.previewKey='';this.lastSize='';this.worldReady=false;
+  this.shadows=[contactShadow(this.actors),contactShadow(this.actors)];this.crowns=[];this.roofs=[];this.tokens=new Map();this.crates=new Map();this.builds=new Map();this.pulses=[];this.flashes=[];this.preview=null;this.previewKey='';this.lastSize='';this.worldReady=false;
   for(let i=0;i<24;i++){const p=ell(this.fx,glow(0x9effed,.9),0,0,0,.14,.14,.14);p.visible=false;this.pulses.push(p);}
   for(let i=0;i<12;i++){const g=ring(this.fx,glow(0xffd280,.8),0,0,0,.4,.05);g.visible=false;this.flashes.push({g,age:1});}
   this.zone=mesh(this.scene,geo('pulse-zone-cylinder',()=>new T.CylinderGeometry(1,1,1,96,1,true)),new T.MeshBasicMaterial({color:0x59e2f0,side:T.DoubleSide,transparent:true,opacity:.12,depthWrite:false}),0,2,0,29,4,29);this.zone.castShadow=false;
@@ -161,7 +169,7 @@ export class ArenaView{
  render(s,dt,now,yaw,pitch,zoom,preview){
   const w=this.renderer.domElement.clientWidth,h=this.renderer.domElement.clientHeight;if(w<1||h<1)return;
   const key=w+'x'+h;if(key!==this.lastSize){this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.lastSize=key;}
-  this.models.forEach((m,i)=>animateRig(m,i?s.cpu:s.player,dt,now));
+  this.models.forEach((m,i)=>{const a=i?s.cpu:s.player;animateRig(m,a,dt,now);const sh=this.shadows[i],floor=surfaceHeight(s,a.x,a.z,a.y+.01),height=Math.max(0,a.y-floor);sh.position.set(a.x,floor+.036,a.z);sh.scale.set(1.65+height*.24,1.25+height*.18,1);sh.material.opacity=(this.quality==='high'?.55:.95)*Math.max(.2,1-height*.3);});
   for(const p of s.pickups){const g=this.tokens.get(p.id);g.visible=p.active;g.rotation.y=now*1.7;g.position.y=.58+Math.sin(now*2+p.x)*.10;}
   for(const c of s.crates){const o=this.crates.get(c.id);o.lid.rotation.x+=(-Number(c.open)*1.65-o.lid.rotation.x)*damping(dt,12);}
   const ids=new Set(s.builds.map(b=>b.id));for(const [id,o] of this.builds)if(!ids.has(id)){o.removeFromParent();this.builds.delete(id);}
