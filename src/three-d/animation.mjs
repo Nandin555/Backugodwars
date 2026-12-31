@@ -1,0 +1,60 @@
+import { clamp } from './geometry.mjs';
+const TAU=Math.PI*2;
+const wave=x=>Math.sin(Math.PI*clamp(x,0,1));
+const mix=(a,b,t)=>a+(b-a)*t;
+export function poseFor(f,ground,now,moving=0){
+ const air=ground-f.y>7,active=f.attack>0,progress=active?clamp(1-f.attack/Math.max(1,f.attackMax),0,1):0;
+ const dead=f.hp<=0,stunned=(f.stun||0)>0||(f.benommenTimer||0)>0,attack=f.attackType;
+ const speed=Math.abs(moving),run=speed>3.8||f.mbappeTimer>0;
+ const stride=Math.sin(now*(run?14:10)+f.x*.035)*Math.min(1,speed*.55);
+ const base={state:'idle',bob:Math.sin(now*2.8)*.015,tilt:0,head:0,yaw:0,
+  arms:[[-.16,0,.15],[-.26,0,-.15]],elbows:[-.54,-.75],legs:[[0,0,0],[0,0,0]],knees:[.08,.08]};
+ if(dead){return {...base,state:'defeat',tilt:-1.32,arms:[[.3,0,.5],[.5,0,-.7]],elbows:[-.1,-.3],legs:[[.2,0,.2],[.2,0,-.25]],knees:[.35,.38]};}
+ if(speed>.14){base.state=run?'sprint':'walk';base.bob=Math.abs(stride)*.04;base.tilt=run?-.12:-.04;
+  base.legs[0][0]=stride*.66;base.legs[1][0]=-stride*.66;base.knees=[Math.max(0,-stride)*.72+.08,Math.max(0,stride)*.72+.08];
+  base.arms[0][0]=-stride*.60;base.arms[1][0]=stride*.60;
+ }
+ if(air){base.state=f.vy<0?'jump':'fall';base.bob=0;base.legs=[[-.72,0,.10],[.31,0,-.10]];base.knees=[1.04,.77];base.arms=[[-.68,0,.36],[-.68,0,-.36]];base.elbows=[-.8,-.8];}
+ if(f.block){base.state='guard';base.arms=[[-.75,0,.15],[-.75,0,-.15]];base.elbows=[-1.5,-1.5];}
+ if(active){
+  const strike=wave(progress*1.65),recover=wave(progress);
+  base.state=attack==='j'?'punch':attack==='k'?'kick':attack==='q'?'jumpKick':'special';
+  if(attack==='j'){base.arms[1]=[-1.52*strike-.2,0,-.12];base.elbows[1]=-.88*(1-strike);base.yaw=.25*strike;base.tilt=-.12*strike;base.arms[0][0]=-.4;}
+  else if(attack==='k'||attack==='q'){base.legs[1]=[-1.65*strike-.10,0,-.15];base.knees[1]=.13+.78*(1-strike);base.arms=[[-.4,0,.36],[-.26,0,-.65]];base.tilt=.15*strike;}
+  else {
+   base.arms=[[-.9*recover-.25,0,.5*recover+.12],[-1.4*recover,0,-.42*recover-.12]];base.elbows=[-.75,-.65];base.tilt=-.12*recover;
+   if(f.kind==='lorenzo'){const kick=wave((progress-.28)*2);base.legs[1][0]=-2*kick;base.knees[1]=.23;base.yaw=.5*kick;}
+   if(f.kind==='goonmil'){base.arms=[[-.5,0,-.20],[-.5,0,.20]];base.elbows=[-1.1,-1.1];}
+   if(f.kind==='basile'||f.kind==='basileClone'){base.arms=[[-.73,0,-.25],[-.73,0,.25]];base.elbows=[-1.4,-1.4];}
+   if(f.kind==='hussein'){base.arms[0][0]=.5;base.arms[1][0]=-.7;base.tilt=-.25*recover;}
+   if(f.kind==='timo'){base.arms[1][0]=-1.8*recover;base.elbows[1]=-1.0*(1-recover);}
+  }
+ }
+ if(stunned){base.state='hit';base.tilt=.18*Math.sin(now*20);base.head=.14*Math.sin(now*19);}
+ if(f.hagridPhase==='roll'){base.state='roll';base.tilt=(58-(f.hagridTimer||0))*.22*(f.hagridDir||1);base.legs=[[-1,0,0],[-1,0,0]];base.knees=[1.6,1.6];base.arms=[[-1,0,.2],[-1,0,-.2]];base.elbows=[-1.2,-1.2];}
+ if(f.hagridPhase==='spellCharge'||f.hagridPhase==='spellBurst'){base.state='special';base.arms=[[-1.9,0,.4],[-1.9,0,-.4]];base.elbows=[-.4,-.4];}
+ return base;
+}
+export function animate(model,f,frame,{preview=false,angle=0}={}){
+ const t=frame.now*.001,dt=clamp(frame.dt||16.67,1,60)/1000;
+ const dx=model.lastX==null?0:(f.x-model.lastX)*.01667/dt;model.lastX=f.x;
+ const desired=poseFor(f,frame.ground,t,preview?0:dx),s=1-Math.exp(-dt*22);
+ if(model.wasAir&&frame.ground-f.y<=7&&!preview)model.land=1;
+ model.wasAir=frame.ground-f.y>7;model.land=Math.max(0,(model.land||0)-dt*6);
+ const blend=(o,key,value)=>{o[key]=mix(o[key],value,s);};
+ model.root.rotation.y=preview?angle:(f.dir<0?-1:1)*(.95+desired.yaw);
+ if(model.dummy){model.body.rotation.z=(f.stun||f.flash)>0?Math.sin(t*24)*.08:0;return;}
+ blend(model.body.rotation,'z',desired.tilt);
+ blend(model.body.position,'y',desired.bob-(model.land||0)*.06+(desired.state==='roll'?.22:0)+(desired.state==='defeat'?.29:0));
+ blend(model.faceAnchor.rotation,'z',desired.head);
+ blend(model.faceAnchor.rotation,'y',preview?Math.sin(t*.7)*.07:-Math.sign(f.dir||1)*.21);
+ for(let i=0;i<2;i++){
+  const [a,e]=model.arms[i], [l,k,foot]=model.legs[i];
+  ['x','y','z'].forEach((axis,j)=>{blend(a.rotation,axis,desired.arms[i][j]);blend(l.rotation,axis,desired.legs[i][j]);});
+  blend(e.rotation,'x',desired.elbows[i]);blend(k.rotation,'x',desired.knees[i]);blend(foot.rotation,'x',-(l.rotation.x+k.rotation.x)*.24);
+ }
+ const blink=(t+(model.def.height||0))%4.3;for(const lid of model.lids)lid.scale.y=blink<.13?Math.sin(blink/.13*Math.PI)*.056:.001;
+ if(model.bread)model.bread.visible=!!(f.baguetteReady||f.baguetteSwing||preview);
+ if(model.aura){model.aura.visible=f.hp>0&&(model.def.kind==='goldenBacku'||f.mbappeTimer>0||f.attackType==='l'&&f.attack>0);model.aura.rotation.z=t*1.3;model.aura.material.opacity=.55+.14*Math.sin(t*4);}
+ model.root.userData.animation=desired.state;
+}
