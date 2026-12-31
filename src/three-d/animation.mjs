@@ -71,12 +71,28 @@ export function poseFor(f,ground,now,moving=0,motion=null){
    case 'backu':case 'goldenBacku':
     base.tilt=.13*c-.19*i;base.head=.10*c-.07*i;base.arms=[[-.35-.5*c,0,-.27],[-.35-.5*c,0,.27]];base.elbows=[-1.1,-1.1];break;
    case 'lorenzo':{
-    // Original 2D overhead jump / spin / kick; online is a compact visual replay.
-    const jump=a<34?smooth(a/34):a<52?1:a<116?1-smooth((a-52)/64):0;
-    const spin=a<36?0:a<52?Math.PI/2*smooth((a-36)/16):a<95?Math.PI/2+Math.PI*1.5*smooth((a-52)/43):Math.PI*2;
-    const kick=wave((a-65)/39);base.bob+=jump*1.48;base.flip=spin; 
-    base.legs=[[-.55*jump,0,.12],[-.6*jump-1.35*kick,0,-.08]];base.knees=[.85*jump,.15+.7*jump*(1-kick)];
-    base.arms=[[-.45,0,-.68*jump],[-.40,0,.68*jump]];base.elbows=[-.68,-.68];break;}
+    // Original arcade bicycle kick: a backward lean, scissoring legs,
+    // a distinct ball-contact keyframe, then a controlled seated landing.
+    // These are render-only poses; the existing frame-82 projectile stays authoritative.
+    const keyframes=[
+     // age, lift, backward angle, raised leg, strike leg, knees, arms
+     [0,0,0,-.05,-.05,.10,.12,-.45,.25],
+     [20,-.10,-.08,-.40,-.30,.75,.70,-.85,.40],
+     [36,.36,-.35,-1.30,.22,.40,1.05,-1.25,.59],
+     [55,.99,-1.05,-1.85,.18,.24,1.18,-.58,.72],
+     [70,.92,-1.38,-1.65,-.35,.45,.90,-.32,.77],
+     [82,.45,-1.57,-.30,-1.92,1.07,.08,-.22,.69],
+     [94,.46,-1.44,.18,-.95,1.09,.72,-.18,.60],
+     [110,.12,-1.10,-.50,-.38,1.20,1.16,-.40,.48],
+     [124,.05,-.56,-.40,-.35,.84,.82,-.38,.32],
+     [143,0,0,-.05,-.05,.10,.12,-.40,.25]
+    ];
+    let j=0;while(j<keyframes.length-2&&a>keyframes[j+1][0])j++;
+    const lo=keyframes[j],hi=keyframes[j+1],u=smooth((a-lo[0])/(hi[0]-lo[0]));
+    const v=lo.map((n,k)=>mix(n,hi[k],u));
+    base.bob=v[1];base.flip=v[2];base.tilt=0;base.spineX=0;base.spineY=0;base.spineZ=0;
+    base.legs=[[v[3],0,-.08],[v[4],0,.08]];base.knees=[v[5],v[6]];
+    base.arms=[[v[7],0,-v[8]],[v[7],0,v[8]]];base.elbows=[-.70,-.70];break;}
    case 'wojciech':base.arms=[[-.5,0,-.36],[-1.35*c-1.42*i,0,.12]];base.elbows=[-.65,-1.35*c];base.yaw=.32*i;base.tilt=-.1*i;break;
    case 'mischa':base.arms=[[-.43,0,-.2],[-.8-1.35*i,0,.16]];base.elbows=[-.85,-1.42*c];base.yaw=.24*i;break;
    case 'goonmil':base.arms=[[-.55,0,-.22],[-.55,0,.22]];base.elbows=[-1.15+.29*Math.sin(a*.65)*c,-1.15-.29*Math.sin(a*.65)*c];base.tilt=-.12*i;base.bob+=.035*Math.sin(a*.6)*c;break;
@@ -107,7 +123,7 @@ export function animate(model,f,frame,{preview=false,angle=0}={}){
   if(frame.labScrub)motion.phase=(.08+override.travel/(64*motion.cycle))%1;
  }
  const desired=poseFor(frame.winners?.has(f)?{...f,victory:true}:f,frame.ground,t,preview?0:motion.speed,preview?null:motion);
- const s=frame.labScrub?1:damping(dt,desired.state==='punch'||desired.state==='kick'||desired.state==='jumpKick'?37:22);
+ const s=frame.labScrub||f.kind==='lorenzo'&&desired.flip!==undefined?1:damping(dt,desired.state==='punch'||desired.state==='kick'||desired.state==='jumpKick'?37:22);
  const blend=(o,key,value)=>{o[key]=mix(o[key],value,s);};
  const spin=desired.flip!==undefined,locked=spin||['special','roll','punch','kick','jumpKick','guard'].includes(desired.state);
  const facing=preview?1:locked?(f.dir<0?-1:1):motion.facing;

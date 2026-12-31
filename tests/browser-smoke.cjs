@@ -129,7 +129,7 @@ const server=createServer(async(req,res)=>{
  const labPage=await lab.newPage(),labErrors=[];labPage.on('pageerror',e=>labErrors.push(e.message));
  await labPage.goto(base+'/special-lab.html');
  await labPage.waitForFunction(()=>document.querySelector('#lab-stage').dataset.renderMode==='3d',{},{timeout:60000});
- const attacks={backu:55,goldenBacku:55,lorenzo:78,hussein:118,timo:45,mischa:38,goonmil:112,wojciech:69,basile:43,sahur:32,michelus:33,meienberger:42,siegenthaler:42,hagrid:68};
+ const attacks={backu:55,goldenBacku:55,lorenzo:82,hussein:118,timo:45,mischa:38,goonmil:112,wojciech:69,basile:43,sahur:32,michelus:33,meienberger:42,siegenthaler:42,hagrid:68};
  for(const [kind,age] of Object.entries(attacks)){
   await labPage.locator('#fighter').selectOption(kind);
   // Scrubbing dispatches the real input handler and pauses the preview.
@@ -143,6 +143,16 @@ const server=createServer(async(req,res)=>{
   await labPage.waitForTimeout(60);
   await labPage.locator('#direction').click();
   assert.equal(await labPage.locator('#lab-error').isVisible(),false,kind);
+ }
+ // Extra frames capture the bicycle kick wind-up, recovery and clone portals.
+ for(const [kind,ages] of [['lorenzo',[55,70,82,110]],['backu',[40]],['basile',[30,43]]]){
+  await labPage.locator('#fighter').selectOption(kind);
+  for(const age of ages){
+   await labPage.locator('#timeline').evaluate((el,value)=>{el.value=String(value);el.dispatchEvent(new Event('input'));},age);
+   await labPage.waitForFunction(a=>document.querySelector('#lab-stage').dataset.animationFrame===String(a)&&document.querySelector('#lab-stage').dataset.renderMode==='3d',age,{timeout:20000});
+   await labPage.locator('#lab-stage').screenshot({path:'arena-3d-cinematic-'+kind+'-'+age+'.png'});
+   assert.equal(await labPage.locator('#lab-error').isVisible(),false,kind);
+  }
  }
  // Use real preview scene and frame stepping for every new action, with
  // screenshots at representative movement and contact times.

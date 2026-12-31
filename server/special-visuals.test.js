@@ -91,3 +91,40 @@ test('Lorenzo flips about his centre and stays above the floor during the aerial
   assert.ok(bounds.min.y>-.18,`floor clipping: ${a}, ${bounds.min.y}`);
  }
 });
+
+test('Lorenzo makes an authored backward bicycle kick, with ball close to the contact point and no duplicate network ball',()=>{
+ for(const dir of [-1,1]){
+  const m=createCharacter('lorenzo'),scene=new T.Scene(),fx=new Effects3D(scene),models=new Map([['lorenzo',m]]);
+  scene.add(m.root);
+  const prep=state('lorenzo',55,dir),strike=state('lorenzo',82,dir);
+  const p=poseFor(prep,420,0),q=poseFor(strike,420,0);
+  assert.ok(p.flip<-.9&&q.flip<-1.4&&q.flip>-1.8);
+  assert.ok(p.legs[0][0]<p.legs[1][0]&&q.legs[1][0]<q.legs[0][0]);
+  assert.ok(q.knees[1]<.2&&q.knees[0]>.9);
+  const pre=state('lorenzo',81,dir),pt=world(pre.x,pre.y);m.root.position.set(pt.x,pt.y,0);
+  animate(m,pre,{...frame([pre]),labScrub:true});fx.update(frame([pre]),world,{particles:50},models);
+  const ball=fx.projectiles.buckets.get('football')[0],foot=m.legs[1][2].getWorldPosition(new T.Vector3());
+  assert.ok(ball.visible&&ball.position.distanceTo(foot)<.4);
+  animate(m,strike,{...frame([strike]),labScrub:true});
+  const launch=world(strike.x+dir*24,strike.y-130),contact=m.legs[1][2].getWorldPosition(new T.Vector3());
+  assert.ok(Math.hypot(launch.x-contact.x,launch.y-contact.y)<.50);
+  const online={...pre,visualSpecialAge:6};fx.update(frame([online],[{kind:'football',x:pre.x+25*dir,y:260,vx:dir*6}]),world,{particles:50},models);
+  assert.equal(fx.projectiles.buckets.get('football').filter(m=>m.visible).length,1);
+ }
+});
+test('cinematic wind charge and actual Basile clone portals are pooled, timed and clear when the clones are gone',()=>{
+ const scene=new T.Scene(),fx=new Effects3D(scene),f=state('backu',35);
+ fx.update(frame([f]),world,{particles:50});
+ assert.ok(fx.accents.buckets.get('charge:backu')[0].visible);
+ const owner=state('basile',33),clones=[-1,1].map((s,i)=>({id:'clone'+i,kind:'basileClone',x:400+s*55,y:420,hp:20,dir:1,cloneLife:595}));
+ fx.update(frame([owner,...clones]),world,{particles:24});
+ const portals=fx.accents.buckets.get('portal:basile');
+ assert.equal(portals.filter(m=>m.visible).length,2);
+ assert.equal(portals[0].position.x,world(clones[0].x,420).x);
+ assert.ok(portals[0].children.some(m=>m.name==='accent-halo'&&m.material.opacity>.1));
+ for(let i=0;i<30;i++)fx.update(frame([owner,...clones]),world,{particles:24});
+ assert.equal(portals.length,2);
+ fx.update(frame([owner,...clones.map(c=>({...c,cloneLife:530}))]),world,{particles:24});
+ assert.ok(portals.every(m=>!m.visible));
+ fx.clear();assert.ok([...fx.accents.buckets.values()].flat().every(m=>!m.visible));
+});

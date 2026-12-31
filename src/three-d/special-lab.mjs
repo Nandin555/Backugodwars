@@ -3,7 +3,7 @@ import {CHARACTERS} from './characters.mjs';
 import {RELEASE} from './special-state.mjs';
 import {labMotion,labSoundCues,LAB_MODES} from './lab-motion.mjs';
 const $=id=>document.getElementById(id),kinds=['backu','goldenBacku','lorenzo','hussein','timo','mischa','goonmil','wojciech','basile','sahur','michelus','meienberger','siegenthaler','hagrid'];
-const labels={backu:'Aufblasen & pusten',goldenBacku:'Goldener Luftstrahl',lorenzo:'Akrobatischer Fussballkick',hussein:'Mbappé-Verwandlung',timo:'Baguette bereit / Schlag',mischa:'Flaschenwurf',goonmil:'Milchpfütze',wojciech:'Rot-weisses Projektil',basile:'Klonbeschwörung',sahur:'Boss-Spezialschlag',michelus:'Boss-Spezialschlag',meienberger:'Formel / Frucht',siegenthaler:'Käsewurf',hagrid:'Violetter Zauber / Rolle'};
+const labels={backu:'Aufblasen & pusten',goldenBacku:'Goldener Luftstrahl',lorenzo:'Fallrückzieher',hussein:'Mbappé-Verwandlung',timo:'Baguette bereit / Schlag',mischa:'Flaschenwurf',goonmil:'Milchpfütze',wojciech:'Rot-weisses Projektil',basile:'Klonbeschwörung',sahur:'Boss-Spezialschlag',michelus:'Boss-Spezialschlag',meienberger:'Formel / Frucht',siegenthaler:'Käsewurf',hagrid:'Violetter Zauber / Rolle'};
 const kindPicker=$('fighter'),variant=$('variant'),timeline=$('timeline'),status=$('phase');
 for(const k of kinds){const opt=document.createElement('option');opt.value=k;opt.textContent=CHARACTERS[k].name;kindPicker.append(opt);}
 const variants=()=>{variant.replaceChildren();const options=kindPicker.value==='hagrid'?['Zauber','Rolle']:kindPicker.value==='meienberger'?['Formel','Frucht']:['Standard'];for(const label of options){const o=document.createElement('option');o.textContent=label;variant.append(o);}variant.disabled=options.length===1||$('motion').value!=='special';};
@@ -40,9 +40,9 @@ function frameAt(k,t,now){
   f.hagridPhase=t<chargeEnd?(roll?'charge':'spellCharge'):t<burstEnd?(roll?'roll':'spellBurst'):t<recoverEnd?(roll?'recover':'spellRecover'):'';
   f.hagridTimer=t<chargeEnd?chargeEnd-t:t<burstEnd?burstEnd-t:Math.max(0,recoverEnd-t);f.hagridDir=dir;if(roll&&t>=48&&t<96)f.x=x+dir*(t-48)*4;duration=160;
  }else duration=180;
- if(mode.value==='special'&&k==='basile'&&t>=28){for(const side of [-1,1])fighters.push({id:'clone'+side,kind:'basileClone',cloneStyle:side===1?1:0,x:f.x+side*62,y:ground,hp:20,dir,team:'team',attack:0,attackMax:0});}
+ if(mode.value==='special'&&k==='basile'&&t>=28){for(const side of [-1,1])fighters.push({id:'clone'+side,kind:'basileClone',cloneStyle:side===1?1:0,x:f.x+side*62,y:ground,hp:20,dir,team:'team',attack:0,attackMax:0,cloneLife:Math.max(0,600-(t-28))});}
  const type={lorenzo:'football',wojciech:'poland',mischa:'mischa',goonmil:'goonmil',meienberger:variant.selectedIndex===1?'fruit':'formula',siegenthaler:'cheese'}[k];
- if(mode.value==='special'&&type&&t>=release&&t<release+42){const p=(t-release)/42;projectiles.push({kind:type,x:f.x+(target-f.x)*p,y:ground-(k==='lorenzo'?130:kindPicker.value==='goonmil'?48:105)*(1-p)-Math.sin(p*Math.PI)*(k==='lorenzo'?100:35),vx:dir*6,age:t-release});}
+ if(mode.value==='special'&&type&&t>=release&&t<release+42){const p=(t-release)/42;projectiles.push({kind:type,x:f.x+(k==='lorenzo'?dir*24*(1-p):0)+(target-f.x)*p,y:ground-(k==='lorenzo'?130:kindPicker.value==='goonmil'?48:105)*(1-p)-Math.sin(p*Math.PI)*(k==='lorenzo'?100:35),vx:dir*6,age:t-release});}
  if(mode.value==='special'&&k==='goonmil'&&t>=release+42)areas.push({x:target,y:ground,radius:92,life:300});
  const bounds=$('lab-stage').getBoundingClientRect();
  timeline.max=duration;timeline.value=Math.min(age,duration);

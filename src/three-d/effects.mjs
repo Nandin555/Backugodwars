@@ -1,6 +1,6 @@
 import { T,mat,geo,mesh,group,ell,ring,cyl,capsule,box,glow,clamp } from './geometry.mjs';
 import { CHARACTERS } from './characters.mjs';
-import { specialState } from './special-state.mjs';
+import { specialState,smooth } from './special-state.mjs';
 import { loft,line,strand } from './character-sculpt.mjs';
 
 const colors={backu:0x73eaff,goldenBacku:0xffcc4d,lorenzo:0xffe7b0,wojciech:0xff875b,hussein:0x60b9ff,timo:0xffba63,mischa:0x96a7ff,goonmil:0xe5f8ff,basile:0x8ac7ff,sahur:0xd69b59,michelus:0xa8cee5,meienberger:0x77e5f5,siegenthaler:0xe7d08a,hagrid:0xad8dff};
@@ -128,6 +128,48 @@ function fxModel(key){
  }
  g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});return g;
 }
+// Shared cinematic accents are small, world-space and non-blocking: orbiting
+// charge streaks, expanding release crescents and airy portal fragments.
+const accentHalo=(()=>{
+ const size=64,data=new Uint8Array(size*size*4);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const r=Math.hypot((x-31.5)/32,(y-31.5)/32),i=(y*size+x)*4;
+  data[i]=data[i+1]=data[i+2]=255;data[i+3]=Math.round(Math.max(0,1-r)**2*255);
+ }
+ const tex=new T.DataTexture(data,size,size);tex.needsUpdate=true;return tex;
+})();
+function accentModel(key){
+ const g=new T.Group(),kind=key.split(':')[1],portal=key.startsWith('portal:'),color=colors[kind]||0x91d9ff;
+ const halo=new T.Sprite(new T.SpriteMaterial({map:accentHalo,color,transparent:true,opacity:.25,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+ halo.name='accent-halo';g.add(halo);
+ const n=portal?9:6;
+ for(let i=0;i<n;i++){
+  const arc=mesh(g,geo('accent-arc',()=>new T.TorusGeometry(1,.035,5,16,Math.PI*.50)),glow(i%3===0?0xf3fbff:color,.55));
+  arc.name='accent-arc';arc.userData.phase=i/n;
+ }
+ for(let i=0;i<(portal?8:4);i++){
+  const o=mesh(g,geo('accent-streak',()=>new T.OctahedronGeometry(1)),glow(color,.5));
+  o.name='accent-spark';o.userData.phase=i/(portal?8:4);
+ }
+ g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});
+ return g;
+}
+function updateAccent(g,age,energy,mode,dir=1,low=false){
+ const portal=mode==='portal',charge=mode==='charge',phase=clamp(age,0,1);
+ for(let i=0;i<g.children.length;i++){
+  const o=g.children[i];if(o.name==='accent-halo'){const size=charge?.75+phase:portal?1+phase*1.7:1+phase*2;o.scale.set(size,size*(portal?1.35:.72),1);o.material.opacity=energy*.38;continue;}
+  const p=o.userData.phase,a=p*Math.PI*2+phase*(charge?3.8:1.5),r=charge?1.12-.60*phase:portal?.28+1.0*phase:.16+1.35*phase;
+  o.visible=!low||i%2===0;
+  if(o.name==='accent-arc'){
+   o.position.set(0,0,portal?.02:0);o.rotation.set(portal?0:.32*Math.sin(a),portal?0:.45*Math.cos(a),a);
+   o.scale.set(r,r*(portal?1.35:.78),r);o.material.opacity=energy*(.32+.17*Math.sin(a*2)**2);
+  }else{
+   o.position.set(Math.cos(a)*r,Math.sin(a)*r*(portal?1.35:.8),.05+.10*Math.sin(a*3));
+   o.rotation.set(0,0,a);o.scale.set(.10+.10*phase,.018,.035);o.material.opacity=energy*.56;
+  }
+ }
+ g.rotation.y=portal?0:dir*.22;
+}
 function puddleModel(){
  const g=new T.Group(),shape=new T.Shape(),N=64;
  for(let i=0;i<=N;i++){const a=i/N*Math.PI*2,r=1+.07*Math.sin(a*5)+.04*Math.cos(a*9);const x=Math.cos(a)*r,y=Math.sin(a)*r*.39;i?shape.lineTo(x,y):shape.moveTo(x,y);}
@@ -140,15 +182,15 @@ export class Effects3D{
   this.root=group(scene);this.projectiles=new Pool(this.root,projectileModel);this.specials=new Pool(this.root,fxModel);
   this.discs=new Pool(this.root,k=>disc(k==='hero'?0x75efdd:k==='hazard'?0xffbc58:k==='spell'?0xc18aff:k==='opponent'?0xffb575:0x88d3eb,k==='ally'||k==='opponent'?.39:.7));
   this.hearts=new Pool(this.root,()=>{const g=new T.Group();mesh(g,heartGeometry,mat(0xf75d83,.48,.05,.15));return g;});
-  this.areas=new Pool(this.root,puddleModel);
+  this.areas=new Pool(this.root,puddleModel);this.accents=new Pool(this.root,accentModel);
   this.max=100;const g=new T.BufferGeometry(),positions=new Float32Array(this.max*3),colors=new Float32Array(this.max*3);
   g.setAttribute('position',new T.BufferAttribute(positions,3));g.setAttribute('color',new T.BufferAttribute(colors,3));g.setDrawRange(0,0);
   this.points=new T.Points(g,new T.PointsMaterial({size:.078,vertexColors:true,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending}));this.points.frustumCulled=false;this.root.add(this.points);this.color=new T.Color();
  }
  update(frame,toWorld,quality,models=new Map()){
-  for(const p of [this.projectiles,this.specials,this.discs,this.hearts,this.areas])p.begin();
+  for(const p of [this.projectiles,this.specials,this.discs,this.hearts,this.areas,this.accents])p.begin();
   const set=(obj,x,y,z=0)=>{const w=toWorld(x,y);obj.position.set(w.x,w.y,z);};
-  const now=frame.now*.001;
+  const now=frame.now*.001,low=quality.particles<=24;
   for(const p of frame.projectiles.slice(0,40)){
    if(!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;
    const kind=p.kind||p.type||'energy',o=this.projectiles.get(kind);set(o,p.x,p.y,.10);
@@ -169,16 +211,37 @@ export class Effects3D{
    const sp=specialState(f),kind=f.kind,h=CHARACTERS[kind]?.height||2.4,dir=f.dir<0?-1:1;
    const m=models.get(f.playerId||f.entityId||f.id||f),origin=new T.Vector3();
    if((f.stun||f.flash)>0&&(f.stun||f.flash)<10){const hit=this.specials.get('hit');set(hit,f.x,f.y-h*32,.42);hit.rotation.z=0;hit.scale.setScalar(.55+((f.stun||f.flash)/10)*.35);}
-   if(f.kind==='basileClone'&&f.cloneLife>565){const portal=this.specials.get('basile');set(portal,f.x,f.y-38,.2);portal.scale.setScalar(.3+Math.min(1,(f.cloneLife-565)/35)*.3);portal.rotation.set(0,0,now);}
+   if(f.kind==='basileClone'&&f.cloneLife>565){
+    const age=clamp((600-f.cloneLife)/35,0,1),portal=this.accents.get('portal:basile');
+    set(portal,f.x,f.y-65,.30);portal.scale.set(1.05,1.05,1);updateAccent(portal,age,1-smooth(age),'portal',dir,low);
+   }
    if((f.benommenTimer||f.stun)>26){const dizzy=this.specials.get('mischa');set(dizzy,f.x,f.y-h*59,.20);dizzy.scale.setScalar(.38);dizzy.rotation.set(0,now*2,.4);}
    if(!sp)continue;
+   if(kind!=='goonmil'&&sp.phase!=='ready'&&sp.phase!=='recover'){
+    const charge=sp.phase==='charge'||sp.phase==='spellCharge';
+    const impact=sp.phase==='release'||sp.phase==='spellBurst'||sp.phase==='roll'||sp.phase==='boost';
+    if(charge||impact){
+     const energy=charge?smooth(sp.charge)*.75:sp.impact*.70;
+     if(energy>.035){
+      const accent=this.accents.get((charge?'charge:':'release:')+kind);
+      if((kind==='backu'||kind==='goldenBacku')&&m?.mouth&&charge){m.mouth.getWorldPosition(origin);accent.position.copy(origin);accent.position.z+=.22;accent.scale.setScalar(.64);}
+      else if(kind==='lorenzo'&&m&&impact){m.legs[1][2].getWorldPosition(origin);accent.position.copy(origin);accent.position.z+=.22;accent.scale.setScalar(.72);}
+      else{set(accent,f.x,f.y-h*28,.18);accent.scale.setScalar(kind==='hagrid'?1.4:.95);}
+      updateAccent(accent,charge?sp.charge:clamp((sp.age-(sp.release||0))/30,0,1),energy,charge?'charge':'release',dir,low);
+     }
+    }
+   }
    // Charge objects are attached to the actual rig, rather than floating at
    // a hard-coded screen position.
    if(sp.phase==='charge'){
     const propKind={lorenzo:'football',wojciech:'poland',mischa:'mischa',goonmil:'goonmil',meienberger:'formula',siegenthaler:'cheese'}[kind];
-    if(propKind&&(kind!=='lorenzo'||sp.age>34)){
+    if(propKind&&(kind!=='lorenzo'||sp.age>12&&!sp.online)){
      const prop=this.projectiles.get(propKind);
-     if(m){const anchor=kind==='lorenzo'?m.legs[1][2]:m.hands[1];anchor.getWorldPosition(origin);prop.position.copy(origin);prop.position.x+=dir*.20;prop.position.y+=kind==='lorenzo'?.16:.28;prop.position.z+=.17;}
+     if(kind==='lorenzo'){
+      const t=smooth((sp.age-12)/70);
+      set(prop,f.x+dir*(18+6*t),f.y-58-72*t-39*Math.sin(Math.PI*t),.10);
+      if(m&&sp.age>72){m.legs[1][2].getWorldPosition(origin);origin.x+=dir*.16;origin.z+=.16;prop.position.lerp(origin,smooth((sp.age-72)/10));}
+     }else if(m){m.hands[1].getWorldPosition(origin);prop.position.copy(origin);prop.position.x+=dir*.20;prop.position.y+=.28;prop.position.z+=.17;}
      else set(prop,f.x+dir*25,f.y-h*35,.22);
      prop.rotation.set(0,0,kind==='formula'?0:Math.sin(sp.age*.08)*.25);prop.scale.setScalar(kind==='mischa'?.80:1);
     }
@@ -188,7 +251,7 @@ export class Effects3D{
     const o=this.specials.get(kind);
     if(m?.mouth){m.mouth.getWorldPosition(origin);o.position.copy(origin);o.position.x+=dir*.10;}
     else set(o,f.x+dir*20,f.y-h*48,.2);
-    o.rotation.set(0,dir<0?Math.PI:0,0);o.scale.set(.30+.88*sp.impact,.42+.58*sp.impact,.65+.35*sp.impact);
+    o.rotation.set(0,dir<0?Math.PI:0,0);o.scale.set(.30+.88*sp.impact,.42+.74*sp.impact,.65+.40*sp.impact);
     const age=Math.max(0,sp.age-sp.release);
     o.children[0].rotation.x=age*.045;
     for(const streak of o.children[0].children){const u=(age*.075+streak.userData.phase)%1;streak.scale.x=.76+.24*u;streak.material.opacity=sp.impact*(.24+.28*Math.sin(Math.PI*u));}
@@ -227,5 +290,5 @@ export class Effects3D{
   for(let i=0;i<n;i++){const p=frame.particles[i],w=toWorld(p.x,p.y);pos.setXYZ(i,w.x,w.y,.25+Math.sin(i*2.3)*.22);this.color.set(p.color||0xffffff).multiplyScalar(clamp(p.life/36,.15,1));col.setXYZ(i,this.color.r,this.color.g,this.color.b);}
   pos.needsUpdate=true;col.needsUpdate=true;this.points.geometry.setDrawRange(0,n);
  }
- clear(){for(const p of [this.projectiles,this.specials,this.discs,this.hearts,this.areas])p.begin();this.points.geometry.setDrawRange(0,0);}
+ clear(){for(const p of [this.projectiles,this.specials,this.discs,this.hearts,this.areas,this.accents])p.begin();this.points.geometry.setDrawRange(0,0);}
 }
