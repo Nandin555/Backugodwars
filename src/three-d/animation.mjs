@@ -1,4 +1,4 @@
-import { clamp } from './geometry.mjs';
+import { T,clamp } from './geometry.mjs';
 import { specialState,smooth } from './special-state.mjs';
 const TAU=Math.PI*2;
 const wave=x=>Math.sin(Math.PI*clamp(x,0,1));
@@ -81,11 +81,23 @@ export function animate(model,f,frame,{preview=false,angle=0}={}){
  if(model.wasAir&&frame.ground-f.y<=7&&!preview)model.land=1;
  model.wasAir=frame.ground-f.y>7;model.land=Math.max(0,(model.land||0)-dt*6);
  const blend=(o,key,value)=>{o[key]=mix(o[key],value,s);};
+ model.root.rotation.order='ZYX';
  model.root.rotation.y=preview?angle:(f.dir<0?-1:1)*(.95+desired.yaw);
  model.root.rotation.z=preview?0:-(f.dir<0?-1:1)*(desired.flip||0);
  if(model.dummy){model.body.rotation.z=(f.stun||f.flash)>0?Math.sin(t*24)*.08:0;return;}
  blend(model.body.rotation,'z',desired.tilt);
- blend(model.body.position,'y',desired.bob-(model.land||0)*.06+(desired.state==='roll'?.22:0)+(desired.state==='defeat'?.29:0));
+ const lift=desired.bob-(model.land||0)*.06+(desired.state==='roll'?.22:0)+(desired.state==='defeat'?.29:0);
+ // Rotate about the character's centre, never the planted foot. Counter
+ // rotate the visual lift so an overhead kick cannot push the head below
+ // the arena floor. The authoritative position stays unchanged.
+ if(!preview&&desired.flip!==undefined){
+  const center=(model.def.height||2.4)/(2*(model.baseScale||1));
+  const offset=new T.Vector3(0,center+lift,0).applyQuaternion(model.root.quaternion.clone().invert());
+  offset.y-=center;model.body.position.copy(offset);
+ }else{
+  model.body.position.x=0;model.body.position.z=0;
+  blend(model.body.position,'y',lift);
+ }
  blend(model.faceAnchor.rotation,'z',desired.head);
  blend(model.faceAnchor.rotation,'y',preview?Math.sin(t*.7)*.07:-Math.sign(f.dir||1)*.21);
  for(let i=0;i<2;i++){

@@ -66,3 +66,12 @@ test('online events produce short cosmetic phases for any player, without replay
  const remote={...state('backu',150),visualSpecialAge:8};assert.equal(specialState(remote).phase,'charge');assert.equal(specialState({...remote,visualSpecialAge:19}).phase,'release');
  for(const kind of Object.keys(RELEASE)){const f=Object.freeze({...state(kind,150),visualSpecialAge:8});assert.ok(specialState(f));}
 });
+test('Lorenzo flips about his centre and stays above the floor during the aerial kick',()=>{
+ const m=createCharacter('lorenzo');
+ for(const dir of [-1,1])for(const a of [35,45,52,60,70,78,82,90,95,104,116]){
+  const f=state('lorenzo',a,dir);m.root.position.set(0,0,0);
+  for(let i=0;i<8;i++)animate(m,f,frame([f]));
+  m.root.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(m.body);
+  assert.ok(bounds.min.y>-.18,`floor clipping: ${a}, ${bounds.min.y}`);
+ }
+});

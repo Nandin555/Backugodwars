@@ -18,7 +18,8 @@ function frameAt(k,t,now){
  const W=900,H=510,ground=425,x=dir===1?290:610,target=dir===1?650:250,release=RELEASE[k]||35;
  let f={id:'lab-main',kind:k,x,y:ground,hp:150,dir,vy:0,attackType:'l',attack:Math.max(0,150-t),attackMax:150,specialAnim:t,team:'team'};
  const projectiles=[],areas=[],fighters=[f],particles=[];
- if($('target').checked)fighters.push({id:'lab-target',kind:'trainingDummy',x:target,y:ground,hp:300,dir:-dir,team:'boss'});
+ const boss=['sahur','michelus','meienberger','siegenthaler','hagrid'].includes(k);f.team=boss?'boss':'team';
+ if($('target').checked)fighters.push({id:'lab-target',kind:'trainingDummy',x:target,y:ground,hp:300,dir:-dir,team:boss?'team':'boss'});
  if(k==='hussein'){
   f.mbappeTimer=t>=72&&t<372?372-t:0;
   if(f.mbappeTimer)f.x=x+dir*Math.min(185,(t-72)*1.1);duration=395;

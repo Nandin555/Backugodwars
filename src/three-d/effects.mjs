@@ -66,23 +66,27 @@ function disc(color,opacity=.8){const g=new T.Group(),r=ring(g,glow(color,opacit
 function fxModel(key){
  const g=new T.Group(),color=colors[key]||0x8efaff;
  const mkRing=(r,t=.035,c=color)=>ring(g,glow(c,.78),0,0,0,r,t);
+ const slash=(r,angle,rotation,c=color,width=.045)=>{
+  const arc=mesh(g,geo('fx-arc:'+r+':'+angle+':'+width,()=>new T.TorusGeometry(r,width,6,24,angle)),glow(c,.88),0,0,0);
+  arc.rotation.z=rotation;return arc;
+ };
  const shard=(x,y,z,s,c=color)=>mesh(g,geo('fx-shard',()=>new T.OctahedronGeometry(1)),glow(c,.82),x,y,z,s,s*.55,s*.38);
  if(key==='backu'||key==='goldenBacku'){
   const gold=key==='goldenBacku',milk=gold?mat(0xffcf52,.27,.65,.34):mat(0xf5fdff,.26,.04,.4);
-  const jet=loft(g,milk,'milk-jet',[[0,.055,.055],[.24,.10,.09],[.7,.16,.14],[1.4,.22,.16],[2.2,.27,.20],[3.0,.30,.23],[3.65,.23,.19],[3.84,.015,.015]],20);
+  const jet=loft(g,milk,'milk-jet',[[0,.055,.055],[.24,.09,.075],[.55,.14,.105],[.92,.12,.11],[1.27,.18,.13],[1.67,.15,.14],[2.01,.20,.15],[2.33,.17,.14],[2.65,.19,.16],[2.94,.13,.11],[3.2,.03,.03]],20);
   jet.rotation.z=-Math.PI/2;
-  for(let i=0;i<10;i++){const x=.46+i*.35,y=Math.sin(i*2.6)*(.09+i*.031),z=Math.cos(i*2.6)*.13;
-   ell(g,milk,x,y,z,.17,.07+i*.003,.076);}
-  for(let i=0;i<3;i++){const r=mkRing(.18+i*.10,.06,gold?0xffe2a0:0x8bdfff);r.position.x=.65+i*1.0;r.rotation.y=Math.PI/2;}
+  for(let i=0;i<16;i++){const x=.62+i*.196,y=Math.sin(i*2.6)*(.12+i*.028),z=Math.cos(i*2.6)*(.12+i*.009);
+   const drop=ell(g,milk,x,y,z,.105+(i%3)*.04,.032+(i%2)*.025,.056);drop.rotation.z=Math.atan2(y,x);}
+  for(let i=0;i<4;i++){const r=slash(.18+i*.055,1.75,i*1.7,gold?0xffe2a0:0x8bdfff,.028);r.position.x=.7+i*.63;r.rotation.y=Math.PI/2;}
  }else if(key==='lorenzo'){
   for(let i=0;i<5;i++){const s=shard(-.85+i*.37,-.22+i*.055,.09,.28,0xffe8bd);s.rotation.z=.30+i*.11;}
-  const r=mkRing(.72,.055,0xffe5a6);r.rotation.y=.75;
+  for(let i=0;i<3;i++){const r=slash(.63+i*.12,1.7,-1.1+i*.10,0xffe5a6,.036);r.rotation.y=.42;}
  }else if(key==='wojciech'){
   for(let i=0;i<8;i++){const a=i*Math.PI/4;shard(Math.cos(a)*.65,Math.sin(a)*.65,0,.20,i%2?0xffffff:0xff4d55);}
-  mkRing(.65,.045,0xff6657);
+  slash(.7,2.2,-.7,0xff6657);
  }else if(key==='mischa'){
   for(let i=0;i<8;i++){const a=i*Math.PI/4;const s=shard(Math.cos(a)*.58,Math.sin(a)*.58,.05,.14,i%2?0xbcecff:0xb9a7ff);s.rotation.z=a;}
-  mkRing(.56,.035,0x99cbff);
+  slash(.56,1.4,.9,0x99cbff,.029);
  }else if(key==='goonmil'){
   for(let i=0;i<8;i++){const a=i*Math.PI/4;ell(g,mat(0xf7fdff,.24,.02,.25),Math.cos(a)*.37,Math.sin(a)*.38,0,.075,.13,.07);}
  }else if(key==='basile'){
@@ -95,19 +99,19 @@ function fxModel(key){
   for(let i=0;i<6;i++){const s=shard(-.7+i*.24,.08*Math.sin(i*2),.15,.28,[0x286bff,0xffffff,0xff5360][i%3]);s.scale.x*=1.65;}
  }else if(key==='timo'){
   for(let i=0;i<7;i++){const a=-.7+i*.33;shard(Math.cos(a)*.8,Math.sin(a)*.8,0,.09,0xffcc82);}
-  const r=mkRing(.75,.05,0xf4c477);r.rotation.y=.75;
+  for(let i=0;i<2;i++){const r=slash(.65+i*.13,2.1,-.7,0xf4c477,.045);r.rotation.y=.34;}
  }else if(key==='sahur'){
   for(let i=0;i<6;i++){const a=i*.34-1.0;shard(Math.cos(a)*.72,Math.sin(a)*.72,0,.17,0xd9a56a);}
-  mkRing(.74,.045,0xffca83).rotation.y=.65;
+  slash(.84,2.5,-.8,0xffca83,.06).rotation.y=.34;
  }else if(key==='michelus'){
   for(let i=0;i<4;i++){const s=shard(.20+i*.22,.20-i*.1,0,.23,0xff8271);s.rotation.z=.20;}
-  mkRing(.82,.045,0xffb39d);
+  for(let i=0;i<3;i++)slash(.6+i*.1,1.4,-.7,0xffb39d,.045);
  }else if(key==='meienberger'){
   const equation=projectileModel('formula');g.add(equation);equation.position.y=.26;
   for(let i=0;i<4;i++)shard(Math.cos(i*Math.PI/2)*.68,Math.sin(i*Math.PI/2)*.68,0,.12,0x78e4ff);
  }else if(key==='siegenthaler'){
   for(let i=0;i<7;i++)shard(Math.cos(i*.9)*.65,Math.sin(i*.9)*.65,0,.14,0xffd87a);
-  mkRing(.75,.035,0xf9c766);
+  slash(.64,2.0,-.6,0xf9c766,.03);
  }else if(key==='hagrid'){
   for(let i=0;i<3;i++){const r=mkRing(.58+i*.24,.045,i%2?0xe9a1ff:0x9e65ff);r.rotation.x=i*.6;r.rotation.y=.6*i;}
   for(let i=0;i<8;i++)shard(Math.cos(i*Math.PI/4)*.85,Math.sin(i*Math.PI/4)*.85,0,.18,0xc48aff);
@@ -195,6 +199,9 @@ export class Effects3D{
    const strength=Math.max(sp.charge*.6,sp.impact);
    if(strength>.03){
     const o=this.specials.get(kind);set(o,f.x+dir*(kind==='basile'?0:22),f.y-h*(kind==='basile'?26:32),.35);o.rotation.set(0,dir<0?Math.PI:0,now*.3);
+    if(m&&['timo','sahur','michelus','mischa','wojciech','siegenthaler','meienberger'].includes(kind)){
+     m.hands[1].getWorldPosition(origin);o.position.copy(origin);o.position.x+=dir*.20;o.position.z+=.14;
+    }
     o.scale.setScalar(.35+.85*strength);
    }
   }
