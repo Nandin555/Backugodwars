@@ -5,7 +5,7 @@
 const roster={
  backu:{name:'BACKU',skin:0xc99578,coat:0x101722,trim:0x52677e,hair:0x10151d,hairStyle:'crop',eyes:0x34272a,style:'backpack',height:2.38,body:1,face:.94,headY:1.03,jaw:.91,eyeOpen:.44,pants:0x131b28,shoe:0x080d16,accent:0x8195a7},
  goldenBacku:{name:'GOLDENER BACKU',skin:0xf4c542,coat:0xd99b08,trim:0xffe36b,hair:0xf7d34d,hairStyle:'crop',eyes:0x855415,style:'gold',height:2.4,body:1.13,face:.94,headY:1.03,jaw:.91,eyeOpen:.44,pants:0xe9b425,shoe:0xf5c52e,accent:0xffea96},
- lorenzo:{name:'LORENZO',skin:0xdfb69a,coat:0x171f2b,trim:0x8e9aa8,hair:0x261d1c,hairStyle:'curls',eyes:0x34272a,style:'layeredHoodie',height:2.42,body:.95,face:.91,headY:1.06,jaw:.84,eyeOpen:.83,pants:0x111722,shoe:0x080d16,accent:0xc3ccd6},
+ lorenzo:{name:'LORENZO',skin:0xc58f70,coat:0x171f2b,trim:0x8e9aa8,hair:0x261d1c,hairStyle:'curls',eyes:0x34272a,style:'layeredHoodie',height:2.42,body:.95,face:1.02,headY:1.06,jaw:.88,eyeOpen:.83,pants:0x111722,shoe:0x080d16,accent:0xc3ccd6},
  wojciech:{name:'WOJCIECH',skin:0xe8b99e,coat:0x203d62,trim:0xb9cbe0,hair:0x72523a,hairStyle:'quiff',eyes:0x3f7895,style:'pufferBlue',height:2.46,body:1.05,face:.99,headY:1.01,jaw:.92,eyeOpen:.78,pants:0x111722,shoe:0x080d16,accent:0x42658b,freckles:true},
  hussein:{name:'HUSSEIN',skin:0x925b3e,coat:0x202a39,trim:0x8c6a57,hair:0x101014,hairStyle:'afro',eyes:0x34272a,style:'sport',height:2.54,body:1.07,face:1.17,headY:.96,jaw:1.08,eyeOpen:.83,pants:0x111722,shoe:0x080d16,accent:0xf0eee8,glasses:'round',glassesColor:0x17191d},
  timo:{name:'TIMO',skin:0xdfb69a,coat:0xf1f2f0,trim:0xd8dadd,hair:0x80603a,hairStyle:'timo',eyes:0x4c91c8,style:'tee',height:2.45,body:.89,face:.95,headY:1.06,jaw:.88,eyeOpen:.84,pants:0x858b91,shoe:0x080d16,accent:0xd8dadd,leg:.95},
