@@ -5,7 +5,7 @@
  const clamp=(x,l,h)=>Math.max(l,Math.min(h,x)),TAU=2*Math.PI;
  const groups={box:'combat',kick:'combat',hit:'combat',heavy:'combat',boom:'combat',block:'combat',step:'footsteps',jump:'footsteps',land:'footsteps',turn:'footsteps',special:'abilities',specialRelease:'abilities',charge:'abilities',roll:'abilities',ui:'ui',confirm:'ui',win:'ui',lose:'ui',laugh:'abilities',ambient:'ambient'};
  const abilities={
-  backu:[.29,1150,370,.7,155],goldenBacku:[.35,2400,1050,.45,410],lorenzo:[.18,1800,700,.8,120],hussein:[.37,460,3450,.48,265],
+  backu:[.38,3800,920,1,155],goldenBacku:[.42,4600,1100,.96,410],lorenzo:[.18,1800,700,.8,120],hussein:[.37,460,3450,.48,265],
   timo:[.19,1450,290,.92,105],mischa:[.23,3300,850,.45,440],goonmil:[.34,950,310,.86,195],wojciech:[.27,2600,530,.70,170],
   basile:[.41,780,1900,.38,300],sahur:[.26,1100,260,.86,88],michelus:[.24,1750,420,.75,122],meienberger:[.29,1550,3100,.32,580],
   siegenthaler:[.22,1300,420,.85,96],hagrid:[.43,440,170,.68,66]
@@ -40,9 +40,10 @@
     const release=type==='specialRelease';frequency=a[1]*Math.pow(a[2]/a[1],u);if(!release)frequency=a[2]*Math.pow(a[1]/a[2],u);
     noiseGain=a[3];toneGain=.62*(1-a[3]);low=a[4]*(release?1.25:.75)*(release?1-.55*u:1+.65*u);
     env=release?Math.sin(Math.PI*u)**.7*Math.exp(-u*1.4):Math.sin(Math.PI*u)**1.2;
-    if(['backu','goonmil','goldenBacku'].includes(character))env*=.78+.22*Math.sin(u*44);
+    if(character==='goonmil')env*=.78+.22*Math.sin(u*44);
+    if(character==='backu'||character==='goldenBacku'){noiseGain=release?1:.86;toneGain=0;env=release?Math.sin(Math.PI*u)**.75*Math.exp(-u*.8):Math.sin(Math.PI*u)**1.5;}
     if(['mischa','siegenthaler','timo','lorenzo'].includes(character)&&release)env*=.62+.38*Math.exp(-u*11);
-    if(['basile','hussein','meienberger','goldenBacku','hagrid'].includes(character))ring=.19;
+    if(['basile','hussein','meienberger','hagrid'].includes(character))ring=.19;
    }else if(type==='charge'||type==='roll'){
     frequency=type==='roll'?690:420+u*1200;low=type==='roll'?67:96+u*58;noiseGain=.58;toneGain=.42;env=Math.sin(Math.PI*u)**.65;
    }else if(type==='ambient'){

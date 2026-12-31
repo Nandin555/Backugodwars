@@ -28,6 +28,22 @@ test('the blast starts at the actual character mouth and mirrors direction',()=>
   fx.update(frame([state('backu',150,dir)]),world,{particles:24},models);assert.equal(jet.visible,false);
  }
 });
+test('Backu variants blow open translucent air streaks and moving pressure waves, not liquid',()=>{
+ for(const kind of ['backu','goldenBacku']){
+  const f=state(kind,55),scene=new T.Scene(),fx=new Effects3D(scene);
+  fx.update(frame([f]),world,{particles:24});
+  const wind=fx.specials.buckets.get(kind)[0],streaks=wind.getObjectByName('air-flow').children,waves=wind.children.filter(m=>m.name==='air-pressure-wave');
+  assert.equal(streaks.length,9);assert.equal(waves.length,5);
+  const meshes=[];wind.traverse(m=>{if(m.isMesh)meshes.push(m);});
+  assert.equal(meshes.length,14);
+  assert.ok(meshes.every(m=>m.material.transparent&&!m.material.depthWrite&&m.material.opacity<.65));
+  assert.ok(meshes.every(m=>m.name==='air-streak'||m.name==='air-pressure-wave'));
+  const prior=waves.map(m=>m.position.x);
+  fx.update(frame([state(kind,60)]),world,{particles:24});
+  assert.ok(waves.some((m,i)=>Math.abs(m.position.x-prior[i])>.1));
+  fx.update(frame([state(kind,150)]),world,{particles:24});assert.equal(wind.visible,false);
+ }
+});
 test('Hussein transformation uses separate mesh, not recolored Hussein',()=>{
  const normal=createCharacter('hussein'),boost=createCharacter('hussein',{transformed:true});
  assert.ok(boost.transformed);assert.equal(boost.def.kind,'mbappeForm');assert.equal(boost.def.hairStyle,'buzz');assert.equal(boost.glasses,null);

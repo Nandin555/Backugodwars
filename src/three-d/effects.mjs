@@ -1,7 +1,7 @@
 import { T,mat,geo,mesh,group,ell,ring,cyl,capsule,box,glow,clamp } from './geometry.mjs';
 import { CHARACTERS } from './characters.mjs';
 import { specialState } from './special-state.mjs';
-import { loft,line } from './character-sculpt.mjs';
+import { loft,line,strand } from './character-sculpt.mjs';
 
 const colors={backu:0x73eaff,goldenBacku:0xffcc4d,lorenzo:0xffe7b0,wojciech:0xff875b,hussein:0x60b9ff,timo:0xffba63,mischa:0x96a7ff,goonmil:0xe5f8ff,basile:0x8ac7ff,sahur:0xd69b59,michelus:0xa8cee5,meienberger:0x77e5f5,siegenthaler:0xe7d08a,hagrid:0xad8dff};
 const projectileColors={football:0xffe3a6,mischa:0x84b1fd,poland:0xff5d34,hussein:0x9288ff,goonmil:0xeefaff,formula:0x76ddf8,fruit:0xff984e,cheese:0xf7ce56};
@@ -72,12 +72,20 @@ function fxModel(key){
  };
  const shard=(x,y,z,s,c=color)=>mesh(g,geo('fx-shard',()=>new T.OctahedronGeometry(1)),glow(c,.82),x,y,z,s,s*.55,s*.38);
  if(key==='backu'||key==='goldenBacku'){
-  const gold=key==='goldenBacku',milk=gold?mat(0xffcf52,.27,.65,.34):mat(0xf5fdff,.26,.04,.4);
-  const jet=loft(g,milk,'milk-jet',[[0,.055,.055],[.24,.09,.075],[.55,.14,.105],[.92,.12,.11],[1.27,.18,.13],[1.67,.15,.14],[2.01,.20,.15],[2.33,.17,.14],[2.65,.19,.16],[2.94,.13,.11],[3.2,.03,.03]],20);
-  jet.rotation.z=-Math.PI/2;
-  for(let i=0;i<16;i++){const x=.62+i*.196,y=Math.sin(i*2.6)*(.12+i*.028),z=Math.cos(i*2.6)*(.12+i*.009);
-   const drop=ell(g,milk,x,y,z,.105+(i%3)*.04,.032+(i%2)*.025,.056);drop.rotation.z=Math.atan2(y,x);}
-  for(let i=0;i<4;i++){const r=slash(.18+i*.055,1.75,i*1.7,gold?0xffe2a0:0x8bdfff,.028);r.position.x=.7+i*.63;r.rotation.y=Math.PI/2;}
+  // Air, not liquid: an open cone of thin, translucent airflow streaks
+  // and travelling pressure arcs. No filled core or droplets.
+  const gold=key==='goldenBacku',tint=gold?0xffe2a0:0xa0eaff;
+  const gust=group(g);gust.name='air-flow';
+  for(let i=0;i<9;i++){
+   const angle=i*Math.PI*2/9,dy=Math.cos(angle),dz=Math.sin(angle);
+   const points=[[0,dy*.018,dz*.018],[.23,dy*.045,dz*.04],[.85,dy*.14,dz*.10],[1.85,dy*.27,dz*.18],[3.45,dy*.52,dz*.32]];
+   const streak=strand(gust,glow(i%3===0?0xf6fdff:tint,.38),'air-stream-'+i,points,[.004,.023,.028,.017,.001],.7,16,5);
+   streak.name='air-streak';streak.userData.phase=i/9;
+  }
+  for(let i=0;i<5;i++){
+   const pulse=mesh(g,geo('air-pressure-arc',()=>new T.TorusGeometry(1,.045,6,28,Math.PI*1.55)),glow(tint,.5));
+   pulse.name='air-pressure-wave';pulse.rotation.y=Math.PI/2;pulse.userData.phase=i/5;
+  }
  }else if(key==='lorenzo'){
   for(let i=0;i<5;i++){const s=shard(-.85+i*.37,-.22+i*.055,.09,.28,0xffe8bd);s.rotation.z=.30+i*.11;}
   for(let i=0;i<3;i++){const r=slash(.63+i*.12,1.7,-1.1+i*.10,0xffe5a6,.036);r.rotation.y=.42;}
@@ -180,7 +188,16 @@ export class Effects3D{
     const o=this.specials.get(kind);
     if(m?.mouth){m.mouth.getWorldPosition(origin);o.position.copy(origin);o.position.x+=dir*.10;}
     else set(o,f.x+dir*20,f.y-h*48,.2);
-    o.rotation.set(0,dir<0?Math.PI:0,0);o.scale.set(.25+.75*sp.impact,.42+.58*sp.impact,.65+.35*sp.impact);continue;
+    o.rotation.set(0,dir<0?Math.PI:0,0);o.scale.set(.30+.88*sp.impact,.42+.58*sp.impact,.65+.35*sp.impact);
+    const age=Math.max(0,sp.age-sp.release);
+    o.children[0].rotation.x=age*.045;
+    for(const streak of o.children[0].children){const u=(age*.075+streak.userData.phase)%1;streak.scale.x=.76+.24*u;streak.material.opacity=sp.impact*(.24+.28*Math.sin(Math.PI*u));}
+    for(const pulse of o.children.slice(1)){
+     const u=(age*.065+pulse.userData.phase)%1,r=.075+.47*u;
+     pulse.position.x=.13+3.27*u;pulse.scale.set(r,r*.68,r);pulse.rotation.x=age*.09+pulse.userData.phase*6.28;
+     pulse.material.opacity=sp.impact*.62*Math.sin(Math.PI*u);
+    }
+    continue;
    }
    if(kind==='hagrid'){
     if(['spellCharge','spellBurst','charge','roll'].includes(sp.phase)){
