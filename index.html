@@ -891,7 +891,7 @@ if(view3D){
  // Retain the original telegraph and damage numbers as screen-readable overlays.
  drawArenaHazard();
 }else{
- if(soundOn)window.ArenaAudio?.observe2D({fighters:drawOrder,ground,width:W,paused:paused||onlineMatch.suspended,online:!!snap},trainingMode?($('arenaStage')?.value||'training'):snap?.mode==='duel'?'rooftop':({1:'school',2:'gym',3:'science',4:'forest',5:'final'}[level]||'training'));
+ if(soundOn)window.ArenaAudio?.observe2D({fighters:drawOrder,ground,width:W,now,paused:paused||onlineMatch.suspended,online:!!snap},trainingMode?($('arenaStage')?.value||'training'):snap?.mode==='duel'?'rooftop':({1:'school',2:'gym',3:'science',4:'forest',5:'final'}[level]||'training'));
  ctx.setTransform(renderScale,0,0,renderScale,0,0);drawCachedBackground();drawArenaAtmosphere(now);drawHeroMarker();drawArenaHazard();drawHearts();drawMilkPuddles();
  for(let i=0;i<drawOrder.length;i++)drawCharacterSafely(drawOrder[i]);if(onlineMatch.active)drawOnlineEffects(snap);else if(!onlineMatch.suspended)drawSpecials();
 }

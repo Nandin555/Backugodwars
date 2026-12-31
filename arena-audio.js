@@ -99,11 +99,22 @@
   // Fallback for the classic Canvas mode: distance accumulated per fighter,
   // not an interval or a repeated key event. 3D uses real gait contacts.
   observe2D(frame,stage){
-   const seen=new Set();
-   for(const f of frame.fighters||[]){const id=f.playerId||f.entityId||f.id||f;seen.add(id);const old=this.steps.get(id),grounded=frame.ground-f.y<3;let distance=old?.distance||0;
-    if(frame.online&&!frame.paused&&!old?.grounded&&old&&grounded)this.play('land',{surface:stage,pan:2*f.x/frame.width-1,volume:.35});
-    if(!frame.paused&&grounded&&old?.grounded&&f.hp>0&&!f.stun){const signed=f.x-old.x,dx=Math.abs(signed);if(dx<45){if((Math.abs(old.velocity||0)>.5&&dx<.1)||(dx>.3&&old.velocity&&Math.sign(signed)!==Math.sign(old.velocity)))this.play('turn',{surface:stage,pan:2*f.x/frame.width-1,volume:.20});distance+=dx;if(distance>34){this.play('step',{surface:stage,pan:2*f.x/frame.width-1});distance%=34;}}}
-    this.steps.set(id,{x:f.x,distance,grounded,velocity:old&&!frame.paused&&Math.abs(f.x-old.x)<45?f.x-old.x:0});
+   const seen=new Set(),now=Number.isFinite(frame.now)?frame.now:(globalThis.performance?.now()||0);
+   for(const f of frame.fighters||[]){
+    const id=f.playerId||f.entityId||f.id||f;seen.add(id);
+    const old=this.steps.get(id),grounded=frame.ground-f.y<3,signed=old?f.x-old.x:0,dx=Math.abs(signed);
+    let distance=old?.distance||0,lastMove=old?.lastMove??now,moving=!!old?.moving,dir=old?.dir||0;
+    const active=!frame.paused&&grounded&&f.hp>0&&!f.stun&&dx<45;
+    const pan=2*f.x/frame.width-1;
+    if(frame.online&&!frame.paused&&!old?.grounded&&old&&grounded)this.play('land',{surface:stage,pan,volume:.35});
+    if(active&&old?.grounded){
+     if(dx>.025){
+      const next=Math.sign(signed);if(moving&&dir&&next!==dir)this.play('turn',{surface:stage,pan,volume:.20});
+      dir=next;moving=true;lastMove=now;distance+=dx;
+      if(distance>=34){this.play('step',{surface:stage,pan});distance%=34;}
+     }else if(moving&&now-lastMove>=55){moving=false;this.play('turn',{surface:stage,pan,volume:.20});}
+    }else {moving=false;distance=0;lastMove=now;}
+    this.steps.set(id,{x:f.x,distance,grounded,lastMove,moving,dir});
    }for(const id of this.steps.keys())if(!seen.has(id))this.steps.delete(id);
   }
  }

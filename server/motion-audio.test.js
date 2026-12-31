@@ -126,6 +126,9 @@ test('direction reversal and abrupt stop emit one quiet pivot cue each, not repe
  for(let i=0;i<18;i++){x+=3.4;m.sample({...fighter,x},frame,1);}
  x-=3.4;m.sample({...fighter,x},frame,1);assert.equal(m.contacts.filter(e=>e.type==='turn').length,1);
  for(let i=0;i<8;i++){x-=3.4;m.sample({...fighter,x},frame,1);}
- m.sample({...fighter,x},frame,1);assert.equal(m.contacts.filter(e=>e.type==='turn').length,1);
- for(let i=0;i<8;i++){m.sample({...fighter,x},frame,1);assert.equal(m.contacts.filter(e=>e.type==='turn').length,0);}
+ let stops=0;for(let i=0;i<10;i++){m.sample({...fighter,x},frame,1);stops+=m.contacts.filter(e=>e.type==='turn').length;}assert.equal(stops,1);
+});
+
+test('120 Hz rendering of a 60 Hz simulation does not produce false stop sounds or reset the stride',()=>{
+ const m=new MotionTracker(),dt=1000/120;let x=300,turns=0,steps=0;for(let i=0;i<240;i++){if(i%2===0)x+=3.4;m.sample({...fighter,x},{...frame,dt,now:i*dt},.85);turns+=m.contacts.filter(e=>e.type==='turn').length;steps+=m.contacts.filter(e=>e.type==='step').length;}assert.equal(turns,0);assert.ok(steps>=7);const a=new audio.AudioManager({contextFactory:mockContext});let fallbackTurns=0;a.play=type=>{if(type==='turn')fallbackTurns++;return true;};x=300;for(let i=0;i<240;i++){if(i%2===0)x+=3.4;a.observe2D({fighters:[{...fighter,id:'hero',x}],ground:420,width:960,now:i*dt},'school');}assert.equal(fallbackTurns,0);
 });

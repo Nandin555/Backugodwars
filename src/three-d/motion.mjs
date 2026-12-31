@@ -15,20 +15,28 @@ const style={
 export function shortestAngle(from,to){return mod(to-from+Math.PI,TAU)-Math.PI;}
 export function motionStyle(kind){const [stride,lift,weight]=style[kind]||[1,1,1];return{stride,lift,weight};}
 export class MotionTracker{
- constructor(){this.x=null;this.y=null;this.ground=null;this.width=null;this.speed=0;this.raw=0;this.phase=.08;this.weight=0;this.facing=1;this.travelDir=1;this.turn=0;this.stop=0;this.land=0;this.hit=0;this.hitStrength=.65;this.air=false;this.attackSide=1;this.attackSerial=0;this.attackVariant='';this.getUp=0;this.attackAge=-1;this.attackType='';this.lastHp=null;this.yaw=null;this.contacts=[];this.footTargets=[null,null];}
+ constructor(){this.x=null;this.y=null;this.ground=null;this.width=null;this.speed=0;this.raw=0;this.lastTravelSpeed=0;this.sinceMove=0;this.moving=false;this.phase=.08;this.weight=0;this.facing=1;this.travelDir=1;this.turn=0;this.stop=0;this.land=0;this.hit=0;this.hitStrength=.65;this.air=false;this.attackSide=1;this.attackSerial=0;this.attackVariant='';this.getUp=0;this.attackAge=-1;this.attackType='';this.lastHp=null;this.yaw=null;this.contacts=[];this.footTargets=[null,null];}
  sample(f,frame,scale=1,{preview=false}={}){
   const dt=clamp((frame.dt??16.67)/1000,0,.1),isPaused=frame.paused&&!frame.labMotion;
   const dx=this.x==null?0:f.x-this.x,air=frame.ground-f.y>2.5;
   const discontinuity=this.x==null||this.width!==frame.width||this.ground!==frame.ground||Math.abs(dx)>Math.max(45,dt*930);
-  const raw=(!preview&&!isPaused&&!discontinuity&&dt>0)?dx/(dt*60):0;
   const oldWeight=this.weight,oldDir=this.travelDir;
   this.contacts.length=0;
-  if(discontinuity){this.speed=0;this.weight=0;this.phase=.08;this.air=air;this.facing=f.dir<0?-1:1;this.travelDir=this.facing;this.turn=0;this.stop=0;this.land=0;this.hit=0;this.yaw=null;this.footTargets=[null,null];this.raw=0;this.attackAge=-1;this.attackType='';this.lastHp=f.hp;}
+  if(discontinuity){this.speed=0;this.weight=0;this.phase=.08;this.air=air;this.facing=f.dir<0?-1:1;this.travelDir=this.facing;this.turn=0;this.stop=0;this.land=0;this.hit=0;this.yaw=null;this.footTargets=[null,null];this.raw=0;this.lastTravelSpeed=0;this.sinceMove=0;this.moving=false;this.attackAge=-1;this.attackType='';this.lastHp=f.hp;}
   this.x=f.x;this.y=f.y;this.ground=frame.ground;this.width=frame.width;
   if(preview||isPaused)return this;
+  // The game simulation is fixed at 60 Hz. A 120 Hz screen can see the
+  // same position on alternate render frames. Treat short gaps as a held
+  // velocity estimate, not a new stop, and only advance stance by real dx.
+  const moved=!discontinuity&&Math.abs(dx)>.025&&dt>0;
+  this.sinceMove+=discontinuity?0:dt;
+  const oldMoving=this.moving;
+  if(moved){const interval=Math.max(dt,Math.min(this.sinceMove,Math.max(dt,.034)));this.lastTravelSpeed=dx/(interval*60);this.sinceMove=0;this.moving=true;}
+  else if(this.sinceMove>=.055)this.moving=false;
+  const raw=this.moving?this.lastTravelSpeed:0;
   const nowDir=Math.abs(raw)>.22?Math.sign(raw):this.travelDir;
-  if(!discontinuity&&nowDir!==oldDir&&oldWeight>.22){this.turn=1;this.phase=.08;if(!air&&f.hp>0&&!f.stun&&!f.hagridPhase)this.contacts.push({type:'turn',weight:.78});}
-  if(!discontinuity&&Math.abs(raw)<.12&&Math.abs(this.raw)>.5){this.stop=1;if(!air&&f.hp>0&&!f.stun&&!f.hagridPhase)this.contacts.push({type:'turn',weight:.62});}
+  if(!discontinuity&&moved&&nowDir!==oldDir&&oldWeight>.22){this.turn=1;this.phase=.08;if(!air&&f.hp>0&&!f.stun&&!f.hagridPhase)this.contacts.push({type:'turn',weight:.78});}
+  if(!discontinuity&&oldMoving&&!this.moving){this.stop=1;if(!air&&f.hp>0&&!f.stun&&!f.hagridPhase)this.contacts.push({type:'turn',weight:.62});}
   this.raw=raw;this.travelDir=nowDir;
   this.speed=mix(this.speed,raw,damping(dt,raw?18:23));
   this.weight=mix(this.weight,Math.min(1,Math.abs(raw)/1.15),damping(dt,raw?14:20));
@@ -50,7 +58,7 @@ export class MotionTracker{
   // Advance by traversed distance, not by wall time. Each stance foot can
   // stay at a fixed world X while the root moves across it.
   this.cycle=cycle;
-  const before=this.phase,advance=(!air&&f.hp>0&&!f.stun&&!f.hagridPhase&&Math.abs(raw)>.12)?Math.abs(dx)/(UNIT*cycle):0;
+  const before=this.phase,advance=(!air&&f.hp>0&&!f.stun&&!f.hagridPhase&&moved&&Math.abs(raw)>.12)?Math.abs(dx)/(UNIT*cycle):0;
   this.phase=mod(before+advance);
   if(advance>0&&advance<.9&&this.weight>.24&&!(locked&&f.attackType==='l')){
    for(const side of [0,1]){const n=before+side*.5;if(Math.floor(n+advance)>Math.floor(n))this.contacts.push({type:'step',side,weight:p.weight*(.55+Math.min(1,Math.abs(raw)/4)*.45)});}
