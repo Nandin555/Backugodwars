@@ -95,8 +95,10 @@ export class ArenaRenderer{
    for(let i=0;i<frame.fighters.length;i++){
     const f=frame.fighters[i];if(!f||!Number.isFinite(f.x)||!Number.isFinite(f.y)||!CHARACTERS[f.kind])continue;
     const id=f.playerId||f.entityId||f.id||f;let m=this.models.get(id);
-    if(!m||m.def.kind&&m.def.kind!==f.kind||m.def.style==='dummy'&&f.kind!=='trainingDummy'){disposeModel(m);m=createCharacter(f.kind);m.kind=f.kind;this.models.set(id,m);this.fightersRoot.add(m.root);contactShadow(this.fightersRoot,m);}
-    if(m.kind!==f.kind){disposeModel(m);m=createCharacter(f.kind);m.kind=f.kind;this.models.set(id,m);this.fightersRoot.add(m.root);contactShadow(this.fightersRoot,m);}
+    const cloneStyle=f.kind==='basileClone'&&f.cloneStyle===1?1:0;
+    if(!m||m.kind!==f.kind||(f.kind==='basileClone'&&m.cloneStyle!==cloneStyle)){
+     disposeModel(m);m=createCharacter(f.kind,{cloneStyle});m.kind=f.kind;this.models.set(id,m);this.fightersRoot.add(m.root);contactShadow(this.fightersRoot,m);
+    }
     seen.add(id);const p=toWorld(f.x,f.y);m.root.position.set(p.x,p.y,0);if(m.shadow){m.shadow.position.set(p.x,.055,0);const height=Math.max(0,frame.ground-f.y),radius=.65+(m.def.height||2)*.17+height*.002;m.shadow.scale.set(radius*1.7,radius*.80,1);m.shadow.material.opacity=clamp(.8-height/300,.25,.8);}animate(m,f,frame);
    }
    for(const [id,m] of this.models)if(!seen.has(id)){disposeModel(m);this.models.delete(id);}
@@ -144,8 +146,11 @@ export class ArenaRenderer{
   if(!CHARACTERS[kind])return;
   let m=this.previewModels.get(kind);if(!m){m=createCharacter(kind);this.previewModels.set(kind,m);}
   if(this.previewCharacter!==m){this.previewCharacter?.root.removeFromParent();this.previewScene.add(m.root);this.previewCharacter=m;}
-  let h=CHARACTERS[kind].height;const scale=thumbnail?1.18:1.20,aspect=canvas.width/canvas.height;
-  const cam=this.previewCamera;cam.left=-h*scale*aspect/2;cam.right=h*scale*aspect/2;cam.top=h*scale/2;cam.bottom=-h*scale/2;cam.position.set(0,h*.58+.35,8);cam.lookAt(0,h*.48,0);cam.updateProjectionMatrix();
+  const h=CHARACTERS[kind].height,scale=thumbnail?1.20:1.24,aspect=canvas.width/canvas.height;
+  // Fit the full silhouette, including bags, hair and boss accessories, at
+  // every rotation (with a fixed framing so the idle animation cannot zoom).
+  const span=Math.max(h*scale,(m.previewWidth||h*.68)*1.20/aspect);
+  const cam=this.previewCamera;cam.left=-span*aspect/2;cam.right=span*aspect/2;cam.top=span/2;cam.bottom=-span/2;cam.position.set(0,h*.58+.35,8);cam.lookAt(0,h*.48,0);cam.updateProjectionMatrix();
   animate(m,{x:0,y:0,hp:150,dir:1,vy:0,kind},{now,dt,ground:0},{preview:true,angle});
   const previewSize=canvas.width+'x'+canvas.height;if(this.previewSize!==previewSize){this.render.setPixelRatio(1);this.render.setSize(canvas.width,canvas.height,false);this.previewSize=previewSize;}this.render.setClearColor(0x000000,0);this.render.render(this.previewScene,cam);
   const ctx=canvas.getContext('2d');ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(this.render.domElement,0,0);ctx.restore();this.lastSize='';
