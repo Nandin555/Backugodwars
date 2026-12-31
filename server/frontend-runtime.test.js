@@ -78,3 +78,16 @@ test('online snapshot does not run offline AI or apply duplicate damage',()=>{
  h.api.onlineEnterFight(snap);for(let i=0;i<12;i++)h.advance();
  const s=h.api.getState();assert.equal(s.hero.hp,120);assert.equal(s.ally.hp,130);assert.equal(s.boss.hp,0);assert.equal(s.onlineMatch.active,true);assert.equal(h.drawErrors.length,0);
 });
+
+test('render bridge receives all four online players and never alters server-authoritative health',()=>{
+ const h=harness();h.api.setSession('me');let received;
+ h.context.Arena3D={battle(frame){received=frame;return {x:frame.width/2,y:frame.height/2,zoom:1};}};
+ const snap={type:'game_snapshot',matchId:null,seq:1,status:'running',mode:'teams',level:1,players:[
+ {playerId:'me',character:'backu',entityId:'a',x:100,y:0,vx:0,vy:0,hp:120,maxHp:150,facing:1,connected:true},
+ {playerId:'p2',character:'lorenzo',entityId:'b',x:250,y:0,vx:0,vy:0,hp:110,maxHp:150,facing:1,connected:true},
+ {playerId:'p3',character:'mischa',entityId:'c',x:400,y:0,vx:0,vy:0,hp:100,maxHp:150,facing:1,connected:true},
+ {playerId:'p4',character:'timo',entityId:'d',x:600,y:0,vx:0,vy:0,hp:90,maxHp:150,facing:1,connected:true}],
+ enemies:[{id:'enemy',kind:'sahur',x:900,y:0,hp:240,maxHp:260,facing:-1}],projectiles:[{id:'projectile',type:'football',x:800,y:100}],areaEffects:[],events:[],clones:[],hearts:[]};
+ h.api.onlineEnterFight(snap);h.advance();assert.ok(received);assert.equal(received.fighters.length,5);
+ assert.equal(received.projectiles[0].kind,'football');assert.equal(h.api.getState().hero.hp,120);assert.equal(h.api.getState().boss.hp,240);
+});

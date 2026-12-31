@@ -2,11 +2,14 @@ name: Server game-core tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, arena-3d-preview]
     paths:
       - "index.html"
       - "arena-runtime.js"
       - "arena-evolution.css"
+      - "arena-3d.css"
+      - "src/three-d/**"
+      - "vendor/three/**"
       - "server/*test.js"
       - "server/index.js"
       - "server/game-core.js"
@@ -19,6 +22,9 @@ on:
       - "index.html"
       - "arena-runtime.js"
       - "arena-evolution.css"
+      - "arena-3d.css"
+      - "src/three-d/**"
+      - "vendor/three/**"
       - "server/*test.js"
       - "server/index.js"
       - "server/game-core.js"

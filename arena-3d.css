@@ -1,0 +1,41 @@
+/* WebGL presentation is a separate, non-interactive layer beneath the existing HUD. */
+#game #arena3d{position:absolute;inset:0;display:none;pointer-events:none;z-index:0}
+#game #arena{position:absolute;inset:0;z-index:1;pointer-events:none}
+#game.is-3d #arena{background:transparent}
+#game .hud,#game #arenaClock,#game .round,#game .allytag,#game .message,#game .touch{z-index:3}
+#game .resultbox{z-index:15}
+#menu .arena-feature{background:radial-gradient(ellipse at 48% 28%,#34567488 0,transparent 65%),linear-gradient(145deg,#24354a,#101824 80%);border-color:#92c6d44a}
+#menu .feature-art{background:radial-gradient(ellipse at 50% 73%,#5ca8ba42,transparent 59%),linear-gradient(140deg,#22394777,#101c2a88);border:1px solid #8ad9e31c}
+#menu .feature-art:before,#menu .feature-art:after{display:none}
+#menu #featurePortrait{cursor:grab;touch-action:pan-y;outline-offset:-3px;filter:drop-shadow(0 9px 14px #0509147a)}
+#menu #featurePortrait:active{cursor:grabbing}
+#menu #featurePortrait:focus-visible{outline:2px solid #91e5df}
+#menu .arena-settings{margin:14px 0;border:1px solid #99c7dd2b;background:#142130;border-radius:13px;padding:9px 14px;text-align:left}
+.arena-settings summary{cursor:pointer;font-size:12px;font-weight:800;color:#d2e7f1;letter-spacing:.045em;padding:4px 0}
+.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:13px;margin:9px 0 3px;align-items:start}
+.settings-grid label{display:grid;gap:5px;font-size:11px;color:#ccdce8;font-weight:650}
+.settings-grid select{width:100%;font:inherit;color:#e7f4fb;border:1px solid #86c6d947;background:#0c1824;padding:9px;border-radius:7px}
+#graphicsStatus{font-size:10px;font-weight:400;color:#a2bbc9;min-height:12px}
+#controlEditor{border:1px solid #9acbde66;padding:18px;border-radius:16px;max-width:min(620px,94vw);width:100%;color:#e9f3fa;background:#101d2b;box-shadow:0 25px 90px #0009}
+#controlEditor::backdrop{background:#050a13c9}
+#controlEditor h2{font-size:20px;margin:0 0 5px;text-align:left}
+#controlEditor p{font-size:12px;color:#b7c9d8;margin:0 0 12px;text-align:left}
+#touchLayout{position:relative;aspect-ratio:16/9;background:linear-gradient(145deg,#36536b,#172b3b);border:1px solid #82ccd04a;border-radius:9px;overflow:hidden;touch-action:none}
+#touchLayout:before{content:'';position:absolute;inset:64% 0 0;background:repeating-linear-gradient(90deg,#232f3a 0 49px,#344653 49px 50px);pointer-events:none}
+#touchLayout [data-control]{position:absolute;left:var(--x);top:var(--y);width:var(--s);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:15px;background:#17283dce;border:1px solid #b3e6e1aa;color:#edfaff;font-size:clamp(8px,2vw,11px);padding:0;touch-action:none;opacity:var(--opacity);cursor:grab}
+#touchLayout [data-control="joystick"]{border-radius:50%}
+#touchLayout [aria-pressed="true"]{outline:3px solid #f8d98a;outline-offset:2px}
+.control-options{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}
+.control-options label{display:grid;gap:5px;font-size:12px;color:#c7dded}
+.control-options input{width:100%;accent-color:#8ee6df}
+.control-editor-actions{display:flex;justify-content:space-between;gap:10px}
+#game.custom-touch .touch{inset:0;display:block;pointer-events:none}
+#game.custom-touch .move-area,#game.custom-touch .action-area,#game.custom-touch .attacks{display:contents;pointer-events:none}
+#game.custom-touch .touch-btn,#game.custom-touch .joystick{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:var(--s)!important;height:var(--s)!important;min-width:42px;min-height:42px;opacity:var(--opacity);pointer-events:auto}
+#game.custom-touch .joystick{min-width:70px;min-height:70px}
+#game .touch button.special{background:linear-gradient(to top,#d9ae44b0 var(--special-fill,100%),#111a2b75 var(--special-fill,100%))!important}
+@media(max-width:700px){#menu .arena-settings{padding:8px}.settings-grid{gap:8px}.control-options{gap:7px}}
+.feature-stats{font-size:11px;font-weight:800;letter-spacing:.045em;color:#a8d7de;margin-top:6px}
+.shop-avatar{touch-action:pan-y;cursor:grab}
+.shop-avatar:active{cursor:grabbing}
+.remote-special{height:4px;max-width:90px;margin:3px 0;border-radius:2px;background:linear-gradient(to right,#e8c25f var(--special-fill,100%),#152030 var(--special-fill,100%))}

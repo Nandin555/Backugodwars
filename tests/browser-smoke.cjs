@@ -5,7 +5,7 @@ const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { resolve, extname } = require('node:path');
 const root=resolve(__dirname,'..');
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.ogg':'audio/ogg'};
+const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.ogg':'audio/ogg'};
 const server=createServer(async(req,res)=>{
  try {
   const pathname=new URL(req.url,'http://localhost').pathname;
@@ -19,10 +19,10 @@ const server=createServer(async(req,res)=>{
  const base='http://127.0.0.1:'+server.address().port;
  let browser;
  try{
- browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader']});
  for(const viewport of [{width:1180,height:820},{width:1024,height:768},{width:390,height:844}]){
   const context=await browser.newContext({viewport,hasTouch:true,isMobile:viewport.width<500});
-  await context.addInitScript(()=>localStorage.setItem('legendsArenaProfileV1',JSON.stringify({coins:321,charOwned:['backu','lorenzo']})));
+  await context.addInitScript(()=>{localStorage.setItem('legendsArenaGraphicsV1','2d');localStorage.setItem('legendsArenaProfileV1',JSON.stringify({coins:321,charOwned:['backu','lorenzo']}));});
   const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://cdn.jsdelivr.net/**',route=>route.abort()); // Offline gameplay must not depend on the auth CDN.
   await page.goto(base);await page.waitForSelector('#start',{state:'visible'});
@@ -52,6 +52,26 @@ const server=createServer(async(req,res)=>{
   assert.equal(await page.locator('#menu').isVisible(),true);
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('legendsArenaProfileV1')).coins),321);
   console.log('Browser smoke passed:',viewport);
+  await context.close();
+ }
+ for(const viewport of [{width:1180,height:820},{width:844,height:390}]){
+  const context=await browser.newContext({viewport,hasTouch:true,isMobile:viewport.height<500});
+  await context.addInitScript(()=>{localStorage.setItem('legendsArenaGraphicsV1','low');localStorage.setItem('legendsArenaProfileV1',JSON.stringify({coins:321,charOwned:['backu','lorenzo']}));});
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('https://cdn.jsdelivr.net/**',route=>route.abort());
+  await page.goto(base);await page.waitForFunction(()=>window.Arena3D&&!window.Arena3D.failed,{},{timeout:60000});
+  await page.locator('#trainingBtn').click();await page.waitForFunction(()=>document.querySelector('#game').dataset.renderMode==='3d',{},{timeout:60000});
+  assert.equal(await page.locator('#arena3d').isVisible(),true);
+  await page.keyboard.press('j');await page.keyboard.press('k');await page.keyboard.press('l');await page.keyboard.press('w');
+  await page.waitForFunction(()=>document.querySelector('#bossHpNumber').textContent==='300/300');
+  assert.ok(await page.evaluate(()=>window.Arena3D.models.size>=2));assert.equal(await page.locator('#specialBtn').textContent(),'SPECIAL');
+  await page.screenshot({path:'arena-3d-'+viewport.width+'.png'});
+  await page.locator('#exit').click();await page.locator('#arenaSettings summary').click();
+  await page.locator('#editControls').click();await page.locator('#controlSize').press('End');for(let i=0;i<5;i++)await page.locator('#controlSize').press('ArrowLeft');await page.locator('#controlDone').click();
+  assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('legendsArenaTouchLayoutV1')).joystick.size===1.25));
+  await page.locator('#arenaGraphics').selectOption('2d');await page.locator('#trainingBtn').click();
+  await page.waitForFunction(()=>document.querySelector('#game').dataset.renderMode==='2d');assert.equal(await page.locator('#arena3d').isVisible(),false);
+  assert.deepEqual(errors,[]);
+  console.log('3D, 2D fallback and control layout passed:',viewport);
   await context.close();
  }
  } finally {if(browser)await browser.close();server.close();}

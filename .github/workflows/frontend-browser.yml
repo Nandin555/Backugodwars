@@ -1,7 +1,7 @@
 name: Arena frontend browser checks
 on:
   push:
-    branches: [main, arena-evolution]
+    branches: [main, arena-evolution, arena-3d-preview]
   pull_request:
 jobs:
   browser:
@@ -15,3 +15,9 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright
       - run: npx playwright install --with-deps chromium
       - run: node tests/browser-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arena-3d-browser-screenshots
+          path: arena-3d-*.png
+          if-no-files-found: ignore
