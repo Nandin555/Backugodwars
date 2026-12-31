@@ -55,3 +55,40 @@
 
 .audio-settings{margin-top:10px;padding-top:10px;border-top:1px solid #ffffff16}
 .audio-settings input[type=range]{width:100%;min-width:0;accent-color:#80deda;cursor:pointer}
+
+
+/* Arcade controls: preserve the established data-key bindings and saved layout. */
+#game .touch button.touch-btn {
+ --action:#8ad9ff; --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='white' d='M16 3 4 16h8v13h8V16h8Z'/%3E%3C/svg%3E");
+ position:relative; isolation:isolate; flex:none; border-radius:22px!important;
+ width:clamp(56px,10vw,76px);height:clamp(56px,10vw,76px);
+ background:linear-gradient(150deg,#233c55ed,#101a2bd9 62%,#182a3ce0)!important;
+ border:2px solid var(--action)!important;
+ box-shadow:0 4px 0 #050b16d9,0 7px 14px #0009,inset 0 2px 0 #ffffff44,inset 0 -5px 9px #02071280!important;
+ font-size:clamp(8px,1.35vw,11px)!important;line-height:1;letter-spacing:.035em;color:#fff;
+ gap:4px;transition:filter 90ms,box-shadow 90ms,scale 90ms;touch-action:none;user-select:none;-webkit-user-select:none;
+}
+#game .touch button.touch-btn::before{
+ content:'';display:block;width:40%;height:40%;background:var(--action);
+ mask:var(--icon) center/contain no-repeat;-webkit-mask:var(--icon) center/contain no-repeat;pointer-events:none;
+ filter:drop-shadow(0 1px 3px #000);
+}
+#game .touch button.touch-btn[data-key=j]{--action:#ff916e;--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='white' d='M7 14V9a3 3 0 0 1 6 0V6a3 3 0 0 1 6 0v2a3 3 0 0 1 6 0v5a4 4 0 0 1 3 4v4l-7 8H10l-5-7v-5a3 3 0 0 1 2-3Z'/%3E%3C/svg%3E")}
+#game .touch button.touch-btn[data-key=k]{--action:#79e2c8;--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='white' d='m9 3 8 3-3 10 9 4 6 2v6H11l-6-6Z'/%3E%3Cpath stroke='white' stroke-width='2' d='M3 29h26'/%3E%3C/svg%3E")}
+#game .touch button.touch-btn[data-key=w]{font-size:0!important}
+#game .touch button.touch-btn[data-key=w] small{font-size:clamp(8px,1.35vw,10px);color:#fff}
+#game .touch button.touch-btn.special{
+ --action:#ffdb74;--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='white' d='m18 1-13 17h10l-1 13 13-19H17Z'/%3E%3C/svg%3E");
+ border:3px solid transparent!important;
+ background:linear-gradient(150deg,#59451ae8,#191c2be8 70%) padding-box,conic-gradient(#fff6bf 0%,#ffcb55 var(--special-fill,100%),#615a49 var(--special-fill,100%),#615a49 100%) border-box!important;
+ box-shadow:0 4px 0 #100b08,0 6px 14px #0009,inset 0 1px 1px #fff5!important;
+}
+#game .touch button.special[style*="--special-fill: 100%"]::before{animation:arena-ready 1.5s ease-in-out infinite}
+@keyframes arena-ready{50%{opacity:.65;transform:scale(1.12)}}
+#game .touch button.touch-btn:active{transform:none;scale:.93;filter:brightness(1.3);box-shadow:0 1px 0 #020712,inset 0 0 14px var(--action)!important}
+#game.custom-touch .touch button.touch-btn{position:absolute;transform:translate(-50%,-50%);}
+#game .touch button.touch-btn:focus-visible{outline:2px solid white;outline-offset:3px}
+#game .joystick{background:radial-gradient(circle,#2c4f6c88 0 38%,#192f45a8 39% 65%,#0b1728d9 66%);border-color:#8ad9ff99;box-shadow:inset 0 0 16px #00182ba8,0 4px 0 #050b16aa,0 8px 16px #0007}
+#game .joy-knob{background:radial-gradient(circle at 35% 24%,#c8edff,#507b9c 50%,#24394e 87%);border-color:#d5f2ffad}
+@media(max-height:420px){#game:not(.custom-touch) .touch button.touch-btn{width:clamp(48px,15vh,64px);height:clamp(48px,15vh,64px);border-radius:17px!important}#game:not(.custom-touch) .action-area{gap:6px}}
+@media(prefers-reduced-motion:reduce){#game .touch button.touch-btn{transition:none}#game .touch button.special::before{animation:none!important}}

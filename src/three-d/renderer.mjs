@@ -6,6 +6,7 @@ import { createArena,stageFor } from './arenas.mjs';
 import { Effects3D } from './effects.mjs';
 import { motionStyle } from './motion.mjs';
 import { BattleCamera,UNIT,worldPoint } from './camera.mjs';
+import { dressArena,updateDressing,ImpactBursts } from './world-polish.mjs';
 
 export const QUALITIES=Object.freeze({
  low:{ratio:.75,shadows:0,particles:24},medium:{ratio:1,shadows:0,particles:50},high:{ratio:1.35,shadows:1024,particles:75},ultra:{ratio:1.75,shadows:2048,particles:100}
@@ -44,7 +45,7 @@ export class ArenaRenderer{
   this.render.shadowMap.type=T.PCFSoftShadowMap;
   this.scene=new T.Scene();this.light=lighting(this.scene);this.camera=new BattleCamera();
   this.environment=environment(this.render);this.scene.environment=this.environment.texture;this.scene.environmentIntensity=.65;
-  this.effects=new Effects3D(this.scene);this.models=new Map();this.previewModels=new Map();this.arena=null;this.lastFrame=0;this.menuFrame=0;this.mode='menu';
+  this.effects=new Effects3D(this.scene);this.impacts=new ImpactBursts(this.scene);this.models=new Map();this.previewModels=new Map();this.arena=null;this.lastFrame=0;this.menuFrame=0;this.mode='menu';
   this.pref=safeGet('legendsArenaGraphicsV1','auto');if(!['auto','2d',...Object.keys(QUALITIES)].includes(this.pref))this.pref='auto';
   this.stageChoice=safeGet('legendsArenaTrainingStageV1','training');
   this.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -72,7 +73,7 @@ export class ArenaRenderer{
   const buildWidth=Math.max(24,Math.ceil(frame.width/UNIT/4)*4);
   if(this.arena?.key===key&&this.arena.buildWidth===buildWidth)return;
   disposeArena(this.arena?.root);
-  const a=createArena(key,buildWidth);this.arena={...a,key,buildWidth};this.scene.add(a.root);
+  const a=createArena(key,buildWidth);this.arena={...a,key,buildWidth};this.scene.add(a.root);this.arena.dressing=dressArena(a.root,key,buildWidth);
   this.scene.background=new T.Color(a.def.sky);this.scene.fog=new T.Fog(a.def.fog,22,49);
   this.light.ambient.color.set(a.def.ambient);this.light.key.color.set(a.def.key);this.light.rim.color.set(a.def.fill);for(const spot of this.light.pools)spot.color.set(a.def.key);
   this.camera.reset();
@@ -97,12 +98,12 @@ export class ArenaRenderer{
    frame={...frame,fighters,marker:fighters[originals.indexOf(frame.marker)]||null,winners:frame.winners&&new Set(fighters.filter((_,i)=>frame.winners.has(originals[i])))};
   }
   try{
-   if(this.mode!=='fight'||frame.roundToken!=null&&this.roundToken!==frame.roundToken){this.roundToken=frame.roundToken;this.mode='fight';this.camera.reset();for(const m of this.models.values())disposeModel(m);this.models.clear();this.fightersRoot?.removeFromParent();this.fightersRoot=group(this.scene);this.previewDirty=true;this.lastSize='';this.effects.clear();}
+   if(this.mode!=='fight'||frame.roundToken!=null&&this.roundToken!==frame.roundToken){this.roundToken=frame.roundToken;this.mode='fight';this.camera.reset();for(const m of this.models.values())disposeModel(m);this.models.clear();this.fightersRoot?.removeFromParent();this.fightersRoot=group(this.scene);this.previewDirty=true;this.lastSize='';this.effects.clear();this.impacts.clear();}
    if(!this.fightersRoot)this.fightersRoot=group(this.scene);
    if(this.pref==='auto'&&!frame.paused&&frame.dt>0){this.fpsSamples.push(frame.dt);if(this.fpsSamples.length>90)this.fpsSamples.shift();
     if(this.fpsSamples.length===90&&frame.now-this.autoAt>4000){const avg=this.fpsSamples.reduce((a,b)=>a+b,0)/90;const levels=Object.keys(QUALITIES),i=levels.indexOf(this.autoLevel);if(avg>25&&i>0){this.autoLevel=levels[i-1];this.setQuality();this.updateStatus();}this.autoAt=frame.now;this.fpsSamples.length=0;}
    }
-   const key=stageFor({...frame,stageChoice:this.stageChoice});this.setArena(key,frame);
+   const key=frame.labMotion&&this.stageChoice==='final'?'final':stageFor({...frame,stageChoice:this.stageChoice});this.setArena(key,frame);
    const seen=new Set(),toWorld=(x,y)=>worldPoint(x,y,frame.width,frame.ground);
    for(let i=0;i<frame.fighters.length;i++){
     const f=frame.fighters[i];if(!f||!Number.isFinite(f.x)||!Number.isFinite(f.y)||!CHARACTERS[f.kind])continue;
@@ -122,6 +123,7 @@ export class ArenaRenderer{
    }
    for(const [id,m] of this.models)if(!seen.has(id)){disposeModel(m);this.models.delete(id);}
    this.effects.update(frame,toWorld,this.quality,this.models);
+   this.impacts.update(frame,toWorld,this.quality);updateDressing(this.arena.dressing,frame);
    const transform=this.camera.update(frame);this.lastBattleFrame=frame;
    const w=Math.round(frame.cssWidth),h=Math.round(frame.cssHeight),sizeKey=[w,h,this.quality.ratio].join('|');
    if(this.lastSize!==sizeKey){this.render.setPixelRatio(Math.min(devicePixelRatio||1,this.quality.ratio));this.render.setSize(w,h,false);this.render.domElement.style.width=w+'px';this.render.domElement.style.height=h+'px';this.lastSize=sizeKey;this.previewSize='';}

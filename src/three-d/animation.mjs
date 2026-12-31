@@ -24,7 +24,7 @@ export function poseFor(f,ground,now,moving=0,motion=null){
   else{base.arms=[[-2.4+up,0,.36],[-2.4-up,0,-.36]];base.elbows=[-.52,-.52];}
   return base;
  }
- if(dead){return {...base,state:'defeat',tilt:-1.32,arms:[[.3,0,.5],[.5,0,-.7]],elbows:[-.1,-.3],legs:[[.2,0,.2],[.2,0,-.25]],knees:[.35,.38]};}
+ if(dead){return {...base,state:'defeat',tilt:-1.48,arms:[[.18,0,.32],[.38,0,-.39]],elbows:[-.25,-.42],legs:[[.14,0,.10],[.08,0,-.15]],knees:[.20,.32]};}
  if(motion)locomotionPose(base,f,motion,now);
  else if(speed>.14){base.state=run?'sprint':'walk';base.bob=-.06+Math.abs(stride)*.03;base.spineX=run?.17:.08;
   base.legs[0][0]=stride*.60;base.legs[1][0]=-stride*.60;base.knees=[Math.max(0,-stride)*.62+.08,Math.max(0,stride)*.62+.08];
@@ -183,6 +183,18 @@ export function animate(model,f,frame,{preview=false,angle=0}={}){
  if(model.prop){blend(model.prop.rotation,'z',-.35-(strike?.6:0));}
  if(model.bread)model.bread.visible=!!(f.hp>0&&(f.baguetteReady||f.baguetteSwing||preview));
  if(model.aura){model.aura.visible=f.hp>0&&(model.def.kind==='goldenBacku'||f.mbappeTimer>0||sp?.phase==='charge');model.aura.rotation.z=t*1.3;model.aura.material.opacity=.55+.14*Math.sin(t*4);}
+ // Ground the visible defeated rig, including differently sized bosses.
+ // Cache geometry bounds and reuse the scratch objects; this runs only in defeat.
+ if(defeat&&!preview){
+  model.body.updateWorldMatrix(true,true);
+  const scratch=model.defeatBounds||(model.defeatBounds={box:new T.Box3(),part:new T.Box3()});
+  scratch.box.makeEmpty();
+  model.body.traverseVisible(o=>{if(!o.isMesh||o===model.aura)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();scratch.part.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);scratch.box.union(scratch.part);});
+  if(Number.isFinite(scratch.box.min.y)){
+   const floor=model.root.position.y+.035;
+   model.body.position.y+=(floor-scratch.box.min.y)/(model.baseScale||1);
+  }
+ }
  model.root.userData.animation=motion.land>.3&&desired.state==='idle'?'land':desired.state;
  return desired;
 }

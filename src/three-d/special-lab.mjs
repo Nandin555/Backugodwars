@@ -10,6 +10,7 @@ const variants=()=>{variant.replaceChildren();const options=kindPicker.value==='
 let renderer;try{renderer=new ArenaRenderer($('lab-stage'),$('lab-overlay'));renderer.stageChoice='training';renderer.pref='medium';renderer.setQuality();}catch(e){$('lab-error').hidden=false;$('lab-error').textContent='3D-Vorschau benötigt WebGL. Das normale Spiel bleibt im 2D-Modus verfügbar.';throw e;}
 let age=0,running=true,last=performance.now(),duration=180,dir=1,roundToken=0,scrubbing=false,lastCue=-1,renderedKey='';
 const mode=$('motion');
+$('labArena').onchange=()=>{renderer.stageChoice=$('labArena').value;renderer.camera.reset();renderedKey='';};
 window.ArenaAudio?.setEnabled(false);
 $('sound').onchange=()=>{window.ArenaAudio?.setEnabled($('sound').checked);if($('sound').checked)window.ArenaAudio?.unlock();else window.ArenaAudio?.stop();};
 const restart=()=>{duration=mode.value!=='special'?LAB_MODES[mode.value]:kindPicker.value==='hussein'?395:kindPicker.value==='timo'?100:kindPicker.value==='hagrid'?160:180;timeline.max=duration;age=0;lastCue=-1;roundToken++;running=true;scrubbing=false;window.ArenaAudio?.reset();$('play').textContent='Pause';};
@@ -44,6 +45,11 @@ function frameAt(k,t,now){
  const type={lorenzo:'football',wojciech:'poland',mischa:'mischa',goonmil:'goonmil',meienberger:variant.selectedIndex===1?'fruit':'formula',siegenthaler:'cheese'}[k];
  if(mode.value==='special'&&type&&t>=release&&t<release+42){const p=(t-release)/42;projectiles.push({kind:type,x:f.x+(k==='lorenzo'?dir*24*(1-p):0)+(target-f.x)*p,y:ground-(k==='lorenzo'?130:kindPicker.value==='goonmil'?48:105)*(1-p)-Math.sin(p*Math.PI)*(k==='lorenzo'?100:35),vx:dir*6,age:t-release});}
  if(mode.value==='special'&&k==='goonmil'&&t>=release+42)areas.push({x:target,y:ground,radius:92,life:300});
+ // Lab-only impact timestamps make hit effects reproducible while scrubbing.
+ const marks={left:[28],right:[28],combo:[22,49,77],kick:[33],jumpKick:[48],hit:[19],defeat:[19]};
+ const lastHit=(marks[mode.value]||[]).filter(a=>a<=t).at(-1);
+ const victim=['hit','defeat'].includes(mode.value)?f:fighters.find(v=>v.id==='lab-target');
+ if(victim&&lastHit!==undefined){victim.labImpactAge=t-lastHit;victim.labImpactDamage=['kick','jumpKick','defeat'].includes(mode.value)?34:12;}
  const bounds=$('lab-stage').getBoundingClientRect();
  timeline.max=duration;timeline.value=Math.min(age,duration);
  status.textContent=(mode.value==='special'?labels[k]:mode.selectedOptions[0].textContent)+' · '+(t/60).toFixed(2)+' s';
@@ -54,7 +60,7 @@ function tick(now){
  if(running){age+=dt*.06*Number($('speed').value);if(age>duration){age=duration;running=false;scrubbing=true;$('play').textContent='Weiter';}}
  // While paused the scene is static. Don't run WebGL at 60 Hz just to
  // redraw the same frame; only redraw after a control/size change.
- const key=[roundToken,age.toFixed(4),kindPicker.value,mode.value,variant.selectedIndex,dir,$('camera').value,$('target').checked,innerWidth,innerHeight].join('|');
+ const key=[roundToken,age.toFixed(4),kindPicker.value,mode.value,variant.selectedIndex,dir,$('camera').value,$('target').checked,$('labArena').value,innerWidth,innerHeight].join('|');
  if(!running&&key===renderedKey)return;
  const frame=frameAt(kindPicker.value,age,now);
  frame.dt=running?dt*Number($('speed').value):16.67;

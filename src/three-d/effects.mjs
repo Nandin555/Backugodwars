@@ -151,6 +151,24 @@ function accentModel(key){
   const o=mesh(g,geo('accent-streak',()=>new T.OctahedronGeometry(1)),glow(color,.5));
   o.name='accent-spark';o.userData.phase=i/(portal?8:4);
  }
+ // Branching 3D arcs are built once, never regenerated during the fight.
+ // Wind, football and liquid effects retain their distinct visual identities.
+ if(['hagrid','hussein','basile','meienberger','wojciech','sahur','michelus'].includes(kind)){
+  for(let j=0;j<4;j++){
+   const bolt=new T.Group();bolt.name='accent-bolt';bolt.userData.phase=j/4;g.add(bolt);
+   const points=[[0,0,0],[.18,.18,.02],[.26,.09,.08],[.48,.32,-.035],[.65,.24,.06],[.83,.48,0]];
+   const segments=points.slice(1).map((p,i)=>[points[i],p]).concat([[[.26,.09,.08],[.40,-.04,.10]],[[.48,.32,-.035],[.49,.48,.10]]]);
+   const outer=glow(color,.45),inner=glow(0xf5fbff,.9);
+   for(const [material,r] of [[outer,.034],[inner,.012]]){
+    const pieces=new T.InstancedMesh(geo('bolt-segment',()=>new T.CylinderGeometry(1,1,1,5)),material,segments.length),o=new T.Object3D();
+    const up=new T.Vector3(0,1,0);
+    segments.forEach(([a,b],i)=>{const start=new T.Vector3(...a),end=new T.Vector3(...b),d=end.clone().sub(start);
+     o.position.copy(start.add(end).multiplyScalar(.5));o.scale.set(r,d.length(),r);o.quaternion.setFromUnitVectors(up,d.normalize());o.updateMatrix();pieces.setMatrixAt(i,o.matrix);
+    });pieces.computeBoundingSphere();bolt.add(pieces);
+   }
+   bolt.userData.outer=outer;bolt.userData.inner=inner;
+  }
+ }
  g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});
  return g;
 }
@@ -160,7 +178,12 @@ function updateAccent(g,age,energy,mode,dir=1,low=false){
   const o=g.children[i];if(o.name==='accent-halo'){const size=charge?.75+phase:portal?1+phase*1.7:1+phase*2;o.scale.set(size,size*(portal?1.35:.72),1);o.material.opacity=energy*.38;continue;}
   const p=o.userData.phase,a=p*Math.PI*2+phase*(charge?3.8:1.5),r=charge?1.12-.60*phase:portal?.28+1.0*phase:.16+1.35*phase;
   o.visible=!low||i%2===0;
-  if(o.name==='accent-arc'){
+  if(o.name==='accent-bolt'){
+   o.visible=!low||i%2===0;
+   o.position.set(Math.cos(a)*r*.32,Math.sin(a)*r*.30,.12);
+   o.rotation.set(.45*Math.sin(a),.55*Math.cos(a),a);o.scale.setScalar((charge?.45+.45*phase:.65+phase*.58));
+   o.userData.outer.opacity=energy*.54;o.userData.inner.opacity=energy*.92;
+  }else if(o.name==='accent-arc'){
    o.position.set(0,0,portal?.02:0);o.rotation.set(portal?0:.32*Math.sin(a),portal?0:.45*Math.cos(a),a);
    o.scale.set(r,r*(portal?1.35:.78),r);o.material.opacity=energy*(.32+.17*Math.sin(a*2)**2);
   }else{

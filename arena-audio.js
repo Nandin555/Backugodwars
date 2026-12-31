@@ -56,6 +56,17 @@
    lp+=coefficient*(noise-lp);slow+=(1-Math.exp(-TAU*100/rate))*(noise-slow);
    phase+=TAU*low/rate;phase2+=TAU*low*2.17/rate;
    base=(lp-slow)*noiseGain+Math.sin(phase)*toneGain+Math.sin(phase2)*ring;
+   // Short original arcade Foley layers; keep misses distinct from impacts.
+   if(['hit','heavy','boom','block'].includes(type)){
+    const thump=Math.sin(TAU*(type==='hit'?115:74)*t)*Math.exp(-t*55);
+    const snap=(noise-lp)*Math.exp(-t*120);
+    base+=thump*.26+snap*.22;
+   }
+   if(type==='kick'||type==='box')base+=(noise-lp)*.18*Math.sin(Math.PI*u)**3;
+   if(special&&['hagrid','basile','meienberger','hussein','wojciech'].includes(character)){
+    const crackle=(noise-lp)*Math.pow(Math.max(0,Math.sin(u*58+variant)),5);
+    base+=crackle*.23;
+   }
    data[i]=Math.tanh(base*env*fade*1.25)*.83;
   }
   return data;
