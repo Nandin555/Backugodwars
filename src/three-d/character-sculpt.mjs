@@ -30,7 +30,11 @@ export function strand(parent,material,name,points,radii,oval=.69,steps=12,sides
  return mesh(parent,g,material);
 }
 export function line(parent,material,name,points,r=.009){return strand(parent,material,name,points,[r,r,r],1,8,6);}
-const headSections=d=>[
+const headSections=d=>d.kind==='lorenzo'?[
+ // Lorenzo: soft diamond silhouette, widest at the cheekbones rather than the jaw.
+ [-.402,.001,.001,-.018],[-.385,.145,.15,.014],[-.32,.27,.235,.028],[-.23,.365,.305,.018],[-.12,.445,.333,.008],
+ [.015,.45,.341,0],[.13,.414,.334,-.008],[.26,.37,.319,-.019],[.36,.30,.265,-.028],[.43,.175,.155,-.033],[.455,.001,.001,-.035]
+]:[
  [-.402,.001,.001,-.018],[-.385,.16*d.jaw,.15,.014],[-.32,.285*d.jaw,.235,.028],[-.23,.365*d.jaw,.305,.018],[-.12,.417,.333,.008],
  [.015,.43,.341,0],[.13,.426,.334,-.008],[.26,.397,.319,-.019],[.36,.31,.265,-.028],[.43,.18,.155,-.033],[.455,.001,.001,-.035]
 ];
