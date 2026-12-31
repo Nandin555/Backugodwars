@@ -104,5 +104,33 @@ const server=createServer(async(req,res)=>{
   console.log('3D, 2D fallback and control layout passed:',viewport);
   await context.close();
  }
+ // Exercise all specials through actual lab controls and the production WebGL renderer.
+ const lab=await browser.newContext({viewport:{width:980,height:740}});
+ const labPage=await lab.newPage(),labErrors=[];labPage.on('pageerror',e=>labErrors.push(e.message));
+ await labPage.goto(base+'/special-lab.html');
+ await labPage.waitForFunction(()=>document.querySelector('#lab-stage').dataset.renderMode==='3d',{},{timeout:60000});
+ const attacks={backu:55,goldenBacku:55,lorenzo:78,hussein:118,timo:45,mischa:38,goonmil:112,wojciech:69,basile:43,sahur:32,michelus:33,meienberger:42,siegenthaler:42,hagrid:68};
+ for(const [kind,age] of Object.entries(attacks)){
+  await labPage.locator('#fighter').selectOption(kind);
+  // Scrubbing dispatches the real input handler and pauses the preview.
+  await labPage.locator('#timeline').evaluate((el,value)=>{el.value=String(value);el.dispatchEvent(new Event('input'));},age);
+  await labPage.waitForFunction(age=>Math.abs(Number(document.querySelector('#timeline').value)-age)<.1&&document.querySelector('#lab-stage').dataset.renderMode==='3d',age);
+  await labPage.waitForTimeout(90);
+  await labPage.locator('#lab-stage').screenshot({path:'arena-3d-special-'+kind+'.png'});
+  await labPage.locator('#direction').click();
+  await labPage.locator('#timeline').evaluate((el,value)=>{el.value=String(value);el.dispatchEvent(new Event('input'));},age);
+  await labPage.waitForFunction(age=>Math.abs(Number(document.querySelector('#timeline').value)-age)<.1&&document.querySelector('#lab-stage').dataset.renderMode==='3d',age);
+  await labPage.waitForTimeout(60);
+  await labPage.locator('#direction').click();
+  assert.equal(await labPage.locator('#lab-error').isVisible(),false,kind);
+ }
+ // Additional boss variants, touch-sized controls, and a second replay.
+ await labPage.locator('#fighter').selectOption('hagrid');await labPage.locator('#variant').selectOption({label:'Rolle'});
+ await labPage.locator('#timeline').evaluate(el=>{el.value='65';el.dispatchEvent(new Event('input'));});
+ await labPage.setViewportSize({width:390,height:844});await labPage.waitForTimeout(100);
+ assert.ok(await labPage.locator('#replay').isVisible());assert.ok(await labPage.locator('#lab-stage canvas#arena3d').isVisible());
+ await labPage.locator('#speed').selectOption('.25');await labPage.locator('#replay').click();
+ assert.deepEqual(labErrors,[]);console.log('All fourteen special attack previews and mobile laboratory passed.');
+ await lab.close();
  } finally {if(browser)await browser.close();server.close();}
 })().catch(error=>{console.error(error);server.close();process.exitCode=1;});

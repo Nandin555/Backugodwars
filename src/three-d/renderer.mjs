@@ -1,6 +1,7 @@
 import { T,group,mat,box,cyl,ring,clamp,geo } from './geometry.mjs';
 import { createCharacter,CHARACTERS } from './characters.mjs';
 import { animate } from './animation.mjs';
+import { eventVisualAge } from './special-state.mjs';
 import { createArena,stageFor } from './arenas.mjs';
 import { Effects3D } from './effects.mjs';
 import { BattleCamera,UNIT,worldPoint } from './camera.mjs';
@@ -84,6 +85,12 @@ export class ArenaRenderer{
  }
  battle(frame){
   if(this.failed||this.pref==='2d'){this.disable();return null;}
+  if(frame.onlineSnapshot){
+   const snap=frame.onlineSnapshot,elapsed=frame.now-(frame.snapshotReceivedAt||frame.now);
+   const originals=frame.fighters;
+   const fighters=originals.map(f=>({...f,visualSpecialAge:eventVisualAge(snap.events,f.playerId||f.entityId||f.id,snap.tick,elapsed)}));
+   frame={...frame,fighters,marker:fighters[originals.indexOf(frame.marker)]||null,winners:frame.winners&&new Set(fighters.filter((_,i)=>frame.winners.has(originals[i])))};
+  }
   try{
    if(this.mode!=='fight'){this.mode='fight';this.camera.reset();for(const m of this.models.values())disposeModel(m);this.models.clear();this.fightersRoot?.removeFromParent();this.fightersRoot=group(this.scene);this.previewDirty=true;this.lastSize='';this.effects.clear();}
    if(!this.fightersRoot)this.fightersRoot=group(this.scene);
@@ -96,13 +103,14 @@ export class ArenaRenderer{
     const f=frame.fighters[i];if(!f||!Number.isFinite(f.x)||!Number.isFinite(f.y)||!CHARACTERS[f.kind])continue;
     const id=f.playerId||f.entityId||f.id||f;let m=this.models.get(id);
     const cloneStyle=f.kind==='basileClone'&&f.cloneStyle===1?1:0;
-    if(!m||m.kind!==f.kind||(f.kind==='basileClone'&&m.cloneStyle!==cloneStyle)){
-     disposeModel(m);m=createCharacter(f.kind,{cloneStyle});m.kind=f.kind;this.models.set(id,m);this.fightersRoot.add(m.root);contactShadow(this.fightersRoot,m);
+    const transformed=f.kind==='hussein'&&f.hp>0&&f.mbappeTimer>0;
+    if(!m||m.kind!==f.kind||(f.kind==='basileClone'&&m.cloneStyle!==cloneStyle)||!!m.transformed!==transformed){
+     disposeModel(m);m=createCharacter(f.kind,{cloneStyle,transformed});m.kind=f.kind;this.models.set(id,m);this.fightersRoot.add(m.root);contactShadow(this.fightersRoot,m);
     }
     seen.add(id);const p=toWorld(f.x,f.y);m.root.position.set(p.x,p.y,0);if(m.shadow){m.shadow.position.set(p.x,.055,0);const height=Math.max(0,frame.ground-f.y),radius=.65+(m.def.height||2)*.17+height*.002;m.shadow.scale.set(radius*1.7,radius*.80,1);m.shadow.material.opacity=clamp(.8-height/300,.25,.8);}animate(m,f,frame);
    }
    for(const [id,m] of this.models)if(!seen.has(id)){disposeModel(m);this.models.delete(id);}
-   this.effects.update(frame,toWorld,this.quality);
+   this.effects.update(frame,toWorld,this.quality,this.models);
    const transform=this.camera.update(frame);this.lastBattleFrame=frame;
    const w=Math.round(frame.cssWidth),h=Math.round(frame.cssHeight),sizeKey=[w,h,this.quality.ratio].join('|');
    if(this.lastSize!==sizeKey){this.render.setPixelRatio(Math.min(devicePixelRatio||1,this.quality.ratio));this.render.setSize(w,h,false);this.render.domElement.style.width=w+'px';this.render.domElement.style.height=h+'px';this.lastSize=sizeKey;this.previewSize='';}

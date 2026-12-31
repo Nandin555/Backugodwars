@@ -100,6 +100,16 @@ function outfit(parent,d,spec,cloth,trim){
    if(d.style==='blazer')for(let i=0;i<2;i++){const p=torsoSurface(spec,.23+i*.155,s*.30,.035);ell(parent,dark,...p,.022,.022,.009);}
   }
   pockets(parent,d,spec,dark);
+ }else if(d.style==='footballKit'){
+  const white=mat(0xf4f5fb,.85),red=mat(0xe24758,.85);
+  garmentSeam(parent,white,d,spec,'collar',[[.95,-.48],[.85,0],[.95,.48]],.018);
+  for(const side of [-1,1])garmentSeam(parent,red,d,spec,'kit-side'+side,[[.08,side*.9],[.46,side*.94],[.8,side*.91]],.013);
+  // Geometric jersey number, no imported logo or photograph.
+  for(const z of [1,-1]){
+   const number=group(parent,0,spec.h*.48,z*(spec.depth+.027));number.rotation.y=z<0?Math.PI:0;
+   box(number,white,-.065,0,0,.032,.20,.014);
+   const zero=ring(number,white,.063,0,0,.067,.20);zero.scale.y=.103;
+  }
  }else if(d.style==='tee'){
   garmentSeam(parent,trim,d,spec,'neckline',[[.95,-.47],[.86,-.23],[.83,0],[.86,.23],[.95,.47]],.019);
  }else if(d.style==='sport'){
@@ -143,10 +153,12 @@ function dummy(){
  ring(body,mat(0xa7dce1,.4,.4),0,1.05,.33,.16,.05);
  return {root,body,def:CHARACTERS.trainingDummy,dummy:true};
 }
-export function createCharacter(kind,{cloneStyle=0}={}){
+// Original stylised football transformation, with independent face and outfit.
+const FOOTBALL_FORM={...CHARACTERS.hussein,name:'MBAPPÉ',skin:0x8f583b,coat:0x1645a0,trim:0xf2f3f7,hair:0x161417,hairStyle:'buzz',eyes:0x35251f,style:'footballKit',face:.98,headY:1.04,jaw:1.02,eyeOpen:.72,body:1.05,pants:0x153b88,shoe:0xf2f1e9,accent:0xd5e4f9,glasses:null,leg:1};
+export function createCharacter(kind,{cloneStyle=0,transformed=false}={}){
  if(kind==='trainingDummy')return dummy();
  const src=CHARACTERS[kind];if(!src)throw new Error('Unknown fighter: '+kind);
- const d={...src,kind};if(kind==='basileClone'&&cloneStyle===1){d.coat=0xd9e1e8;d.trim=0x8c5a38;}
+ const d=transformed&&kind==='hussein'?{...FOOTBALL_FORM,kind:'mbappeForm'}:{...src,kind};if(kind==='basileClone'&&cloneStyle===1){d.coat=0xd9e1e8;d.trim=0x8c5a38;}
  const root=new T.Group(),body=group(root),golden=d.style==='gold',wood=d.style==='wood';
  const b=d.body,el=d.leg||1,upper=wood?.43:kind==='hagrid'?.32:kind==='basile'||kind==='basileClone'?.31:.43,lower=wood?.40:kind==='hagrid'?.30:kind==='basile'||kind==='basileClone'?.30:.40;
  const hipY=upper+lower+.105;
@@ -167,7 +179,7 @@ export function createCharacter(kind,{cloneStyle=0}={}){
   sleeves.push(ell(shoulder,wood?skin:cloth,0,-.015,0,armR*1.01,armR*1.12,armR*.98));
   sleeves.push(limb(shoulder,wood?skin:cloth,d.kind+':upper-arm',armR,armUpper,armR*.99,.81));
   const elbow=group(shoulder,0,-armUpper,0);
-  const exposed=wood||golden||d.style==='tee'||d.style==='basileJacket';
+  const exposed=wood||golden||d.style==='tee'||d.style==='footballKit'||d.style==='basileJacket';
   ell(elbow,exposed?skin:cloth,0,0,0,armR*.80,armR*.86,armR*.79);
   sleeves.push(limb(elbow,exposed?skin:cloth,d.kind+':forearm',armR*.82,armLower,armR*.81,.71));
   if(!wood&&!golden&&!exposed)cyl(elbow,trim,0,-armLower+.054,0,armR*.67,.064);
@@ -180,14 +192,19 @@ export function createCharacter(kind,{cloneStyle=0}={}){
   const legWidth=wood?.058:.115*el;
   const hip=group(body,s*spec.w*(wood?.48:.41),hipY,0);
   ell(hip,pants,0,-.015,0,legWidth*.84,legWidth*.87,legWidth*.84);limb(hip,pants,d.kind+':thigh',legWidth,upper,legWidth*.96,.84);
-  const knee=group(hip,0,-upper,0);ell(knee,pants,0,0,0,legWidth*.81,legWidth*.86,legWidth*.81);limb(knee,pants,d.kind+':shin',legWidth*.84,lower,legWidth*.79,.78);
+  const knee=group(hip,0,-upper,0);ell(knee,d.style==='footballKit'?skin:pants,0,0,0,legWidth*.81,legWidth*.86,legWidth*.81);
+  limb(knee,d.style==='footballKit'?skin:pants,d.kind+':shin',legWidth*.84,lower,legWidth*.79,.78);
+  if(d.style==='footballKit'){
+   loft(knee,cloth,d.kind+':sock',[[-lower,.055,.055],[-lower+.025,legWidth*.85,legWidth*.85],[-lower*.44,legWidth*.94,legWidth*.91],[-lower*.4,legWidth*.94,legWidth*.91]]);
+   cyl(knee,trim,0,-lower*.42,0,legWidth*.94,.025);
+  }
   const foot=group(knee,0,-lower,0);shoes(foot,d,wood?.7:Math.sqrt(el),boots,trim,golden,wood);legs.push([hip,knee,foot]);
  }
  let bread=null,prop=null;
  if(kind==='timo'){
   bread=group(hands[1],.06,.02,.05);bread.rotation.z=-1.0;
-  capsule(bread,mat(0xc78035,.94),0,.28,0,.09,.66,.09);
-  for(let i=0;i<4;i++)ell(bread,mat(0xf4c177),0,.09+i*.12,.078,.086,.022,.022).rotation.z=.42;
+  loft(bread,mat(0xbf7935,.91,0,0,'wood'),'baguette-crust',[[0,.001,.001],[.035,.067,.065],[.1,.103,.088],[.26,.108,.10],[.47,.097,.086],[.59,.068,.06],[.65,.001,.001]]);
+  for(let i=0;i<4;i++){ell(bread,mat(0xf2c275,.91),0,.13+i*.12,.081,.082,.031,.025).rotation.z=.55;ell(bread,mat(0xffdb96,.91),0,.137+i*.12,.095,.061,.012,.012).rotation.z=.55;}
   bread.visible=false;
  }
  if(kind==='sahur'||kind==='siegenthaler'){
@@ -200,11 +217,11 @@ export function createCharacter(kind,{cloneStyle=0}={}){
  const boostParts=uniform.boostJersey?[uniform.torso,...sleeves].map(o=>{o.userData.animated=true;return{o,original:o.material};}):null;
  // Collapse the many static sculpted surfaces into material batches, without
  // joining the animated groups or altering collision / simulation state.
- batchStatic(body,kind+':'+cloneStyle);
+ batchStatic(body,d.kind+':'+cloneStyle);
  // Normalize visual height without touching authoritative hitboxes / gameplay data.
  body.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(body);const rawHeight=bounds.max.y;
  const aura=ring(root,glow(golden?0xffce51:0x8ae7ff,.6),0,.03,0,.65,.055);aura.rotation.x=-Math.PI/2;aura.visible=golden;
  root.scale.setScalar(d.height/rawHeight);
  root.updateMatrixWorld(true);const size=new T.Box3().setFromObject(body).getSize(new T.Vector3());
- return{root,body,pivot,faceAnchor,...face,arms,legs,hands,sleeves,bread,prop,aura,def:d,boostJersey:uniform.boostJersey,normalDetails:uniform.normalDetails,boostParts,boostMaterial:boostParts?mat(0x173d83,.85,0,0,'fabric'):null,baseScale:d.height/rawHeight,previewWidth:Math.hypot(size.x,size.z),cloneStyle};
+ return{transformed,root,body,pivot,faceAnchor,...face,arms,legs,hands,sleeves,bread,prop,aura,def:d,boostJersey:uniform.boostJersey,normalDetails:uniform.normalDetails,boostParts,boostMaterial:boostParts?mat(0x173d83,.85,0,0,'fabric'):null,baseScale:d.height/rawHeight,previewWidth:Math.hypot(size.x,size.z),cloneStyle};
 }

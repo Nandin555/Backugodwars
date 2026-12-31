@@ -36,7 +36,7 @@ const headSections=d=>[
 ];
 function scalp(parent,d,hair,patch=false){
  const style=d.hairStyle,head=headSections(d);
- const [lift,pad]=style==='crop'?[.028,.014]:style==='sidepart'?[.047,.020]:style==='afro'||style==='curls'?[.046,.025]:[.035,.019];
+ const [lift,pad]=style==='buzz'?[.011,.008]:style==='crop'?[.028,.014]:style==='sidepart'?[.047,.020]:style==='afro'||style==='curls'?[.046,.025]:[.035,.019];
  function at(y){let k=1;while(k<head.length-1&&head[k][0]<y)k++;const a=head[k-1],b=head[k],t=T.MathUtils.clamp((y-a[0])/(b[0]-a[0]),0,1);return [T.MathUtils.lerp(a[1],b[1],t),T.MathUtils.lerp(a[2],b[2],t),T.MathUtils.lerp(a[3]||0,b[3]||0,t)];}
  // The scalp is derived from exactly the same cross-sections as the head,
  // with an outward clearance: no intersections or exposed skin patches.
@@ -44,7 +44,7 @@ function scalp(parent,d,hair,patch=false){
   const n=48,rows=20,pos=[],uv=[],ind=[];
   for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
    const a=i/n*TAU,f=Math.cos(a),front=Math.max(0,f)**2;
-   const texture=style==='crop'?(.034*Math.sin(a*19)+.021*Math.sin(a*11+.8)):style==='sidepart'?(.039*Math.sin(a*2+.65)+.027*Math.sin(a*8+.4)):style==='fringe'?(-.038+.015*Math.sin(a*18)):style==='curls'?.027*Math.sin(a*11):.025*Math.sin(a*3+.5);
+   const texture=style==='buzz'?.004*Math.sin(a*8):style==='crop'?(.034*Math.sin(a*19)+.021*Math.sin(a*11+.8)):style==='sidepart'?(.039*Math.sin(a*2+.65)+.027*Math.sin(a*8+.4)):style==='fringe'?(-.038+.015*Math.sin(a*18)):style==='curls'?.027*Math.sin(a*11):.025*Math.sin(a*3+.5);
    const lineY=(style==='sidepart'?.132:style==='fringe'?.100:.104)+.146*f+(style==='sidepart'?.028*Math.sin(a*2):.013*Math.sin(a*4))+front*texture;
    const q=j/rows*(patch?.67:1),baseY=.455-(.455-lineY)*q;
    const [w,z,centre]=at(baseY),out=pad*Math.sin(q*Math.PI*.5)+(patch?.014*Math.sin(q*Math.PI*.5):0),r=1+.009*Math.sin(a*9+j*.83)*Math.sin(q*Math.PI);
@@ -68,6 +68,7 @@ export function hairFor(head,d){
   lock('sparse',[[-.068,.45,-.043],[0,.47,-.035],[.065,.455,-.058]],[.005,.018,.004],.45,light);return;
  }
  scalp(head,d,base);
+ if(style==='buzz')return;
  if(style==='crop'){
   for(let i=0;i<7;i++){const x=-.30+i*.10;lock(i,[[x*.75-.025,.443-Math.abs(x)*.20,.06],[x,.411-Math.abs(x)*.28,.205],[x+.024,.27+Math.abs(x)*.15,.301]],[.004,.034,.003],.48,i%3===0?light:base);}return;
  }
@@ -146,8 +147,22 @@ export function makeFace(parent,d,skin,golden){
  for(const s of [-1,1])ell(head,skin,s*.041,-.116,.365,.035,.029,.037);
  const mouth=group(head,0,-.226,.303);
  const smile=strand(mouth,lip,d.kind+':mouth',[[-.104,.004,-.006],[-.047,-.018,.011],[.039,-.018,.014],[.108,.01,-.006]],[.003,.017,.017,.003],.64,10);
+ smile.userData.animated=true;
  const lower=ell(mouth,mat(golden?0xffe36b:new T.Color(d.skin).lerp(new T.Color(0xd48473),.42),.81),0,-.031,.013,.068,.013,.016);
- if(d.kind==='backu'||golden)for(const s of [-1,1]){const blush=ell(head,mat(golden?0xe6af2e:0xd38d83,.86),s*.259,-.118,.261,.088,.037,.025);blush.rotation.y=s*.33;}
+ lower.userData.animated=true;
+ const cheeks=[];let puffMouth=null;
+ if(d.kind==='backu'||golden){
+  for(const s of [-1,1]){
+   const cheek=group(head,s*.235,-.16,.216);
+   ell(cheek,skin,0,0,0,.155,.125,.102);
+   const blush=ell(cheek,mat(golden?0xe6af2e:0xd38d83,.86),s*.024,.01,.088,.072,.036,.018);blush.rotation.y=s*.28;
+   cheek.visible=false;cheeks.push(cheek);
+   const idleBlush=ell(head,mat(golden?0xe6af2e:0xd38d83,.86),s*.259,-.118,.261,.088,.037,.025);idleBlush.rotation.y=s*.33;
+  }
+  puffMouth=group(mouth,0,-.008,.024);
+  const lipRing=ring(puffMouth,lip,0,0,0,.062,.19);lipRing.scale.y=.048;
+  ell(puffMouth,mat(golden?0x7f5211:0x42262a),0,0,0,.051,.037,.018);puffMouth.visible=false;
+ }
  if(d.freckles)for(let i=0;i<10;i++){const s=i<5?-1:1,k=i%5;ell(head,mat(0xb87961,.89),s*(.16+k*.037),-.115-(k%2)*.039,.31-k*.011,.009,.009,.007);}
  hairFor(head,d);beardFor(head,d);
  let glasses=null;
@@ -164,7 +179,7 @@ export function makeFace(parent,d,skin,golden){
   // One short bridge; no lines running through either lens.
   line(glasses,rim,d.kind+':bridge',[[-.031,.036,.40],[0,.055,.415],[.031,.036,.40]],.014);
  }
- return {head,lids,brows,eyes,mouth,smile,lower,glasses};
+ return {head,lids,brows,eyes,mouth,smile,lower,glasses,cheeks,puffMouth};
 }
 
 // Merge only fixed meshes inside the same articulated joint. The joint itself

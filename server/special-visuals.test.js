@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {T} from '../src/three-d/geometry.mjs';
+import {createCharacter} from '../src/three-d/characters.mjs';
+import {animate,poseFor} from '../src/three-d/animation.mjs';
+import {specialState,eventVisualAge,RELEASE} from '../src/three-d/special-state.mjs';
+import {Effects3D,projectileModel} from '../src/three-d/effects.mjs';
+import {worldPoint} from '../src/three-d/camera.mjs';
+const roster=['backu','goldenBacku','lorenzo','hussein','timo','mischa','goonmil','wojciech','basile','sahur','michelus','meienberger','siegenthaler','hagrid'];
+const state=(kind,age,dir=1)=>Object.freeze({id:kind,kind,x:dir===1?100:800,y:420,hp:150,dir,attackType:'l',attackMax:150,attack:Math.max(0,150-age),specialAnim:age,team:'team',vy:0});
+const frame=(fighters,projectiles=[],areas=[])=>({now:2000,dt:16.67,ground:420,width:900,height:510,fighters,projectiles,areas,particles:[],hearts:[]});
+const world=(x,y)=>worldPoint(x,y,900,420);
+test('Backu and Golden Backu inflate and deflate real geometry; mouth shape tracks the jet',()=>{
+ for(const kind of ['backu','goldenBacku']){
+  const m=createCharacter(kind),f=state(kind,43);animate(m,f,frame([f]));
+  assert.ok(m.cheeks.every(c=>c.visible&&c.scale.x>1.65));assert.equal(m.puffMouth.visible,true);
+  const release=state(kind,55);animate(m,release,frame([release]));assert.ok(m.cheeks.every(c=>!c.visible));assert.ok(m.puffMouth.visible);
+  const idle=state(kind,150);animate(m,idle,frame([idle]));assert.ok(m.cheeks.every(c=>!c.visible));assert.ok(!m.puffMouth.visible);assert.ok(m.smile.visible);
+ }
+});
+test('the blast starts at the actual character mouth and mirrors direction',()=>{
+ for(const dir of [-1,1]){
+  const f=state('backu',55,dir),m=createCharacter('backu'),models=new Map([[f.id,m]]),scene=new T.Scene();scene.add(m.root);
+  const pos=world(f.x,f.y);m.root.position.set(pos.x,pos.y,0);animate(m,f,frame([f]));
+  const fx=new Effects3D(scene);fx.update(frame([f]),world,{particles:24},models);
+  const jet=fx.specials.buckets.get('backu')[0],mouth=m.mouth.getWorldPosition(new T.Vector3());
+  assert.ok(jet.visible);assert.ok(jet.position.distanceTo(mouth)<.11);assert.equal(jet.rotation.y,dir===1?0:Math.PI);
+  fx.update(frame([state('backu',150,dir)]),world,{particles:24},models);assert.equal(jet.visible,false);
+ }
+});
+test('Hussein transformation uses separate mesh, not recolored Hussein',()=>{
+ const normal=createCharacter('hussein'),boost=createCharacter('hussein',{transformed:true});
+ assert.ok(boost.transformed);assert.equal(boost.def.kind,'mbappeForm');assert.equal(boost.def.hairStyle,'buzz');assert.equal(boost.glasses,null);
+ assert.notEqual(normal.def.face,boost.def.face);assert.notEqual(normal.def.style,boost.def.style);
+ assert.equal(normal.def.height,boost.def.height);
+ const f={...state('hussein',90),mbappeTimer:280};assert.equal(poseFor(f,420,1,8).state,'sprint');
+});
+test('all 14 special poses and pooled effects remain finite and clean up in both directions',()=>{
+ const scene=new T.Scene(),fx=new Effects3D(scene),models=new Map();
+ for(const kind of roster)for(const dir of [1,-1]){
+  const m=createCharacter(kind);models.set(kind,m);
+  for(const age of [0,12,28,46,60,82,100,149,150]){
+   const f={...state(kind,age,dir)};
+   if(kind==='hagrid'){f.hagridPhase=age<54?'spellCharge':age<76?'spellBurst':'spellRecover';f.hagridTimer=Math.max(0,54-age);}
+   if(kind==='timo'){f.baguetteReady=age<18;f.baguetteSwing=age>=18&&age<38;}
+   animate(m,f,frame([f]));fx.update(frame([f]),world,{particles:24},models);
+   m.root.traverse(o=>assert.ok([...o.position.toArray(),...o.quaternion.toArray(),...o.scale.toArray()].every(Number.isFinite),kind));
+   fx.root.traverse(o=>assert.ok([...o.position.toArray(),...o.quaternion.toArray(),...o.scale.toArray()].every(Number.isFinite),kind));
+  }
+ }
+ fx.clear();for(const list of fx.specials.buckets.values())assert.ok(list.every(o=>!o.visible));
+ const count=fx.root.children.length;for(let i=0;i<100;i++)fx.update(frame([{...state('backu',55)}]),world,{particles:24},models);assert.ok(fx.root.children.length<=count+1);
+});
+test('original special props and milk zones are actual mesh geometry, pooled and reusable',()=>{
+ for(const type of ['football','mischa','poland','goonmil','formula','fruit','cheese']){
+  const model=projectileModel(type),box=new T.Box3().setFromObject(model);assert.ok(box.getSize(new T.Vector3()).length()>.35,type);
+ }
+ const fx=new Effects3D(new T.Scene()),f=frame([],[],[{x:450,radius:92,life:120}]);
+ fx.update(f,world,{particles:24});const p=fx.areas.buckets.get('milk')[0];assert.ok(p.visible);assert.equal(p.scale.x,92/64);
+ fx.update(frame([]),world,{particles:24});assert.ok(!p.visible);
+});
+test('online events produce short cosmetic phases for any player, without replay on reconnect',()=>{
+ const events=[{type:'special_activated',ownerId:'a',tick:25},{type:'projectile_spawned',ownerId:'b',tick:30},{type:'enemy_special',bossId:'boss',tick:31}];
+ assert.equal(eventVisualAge(events,'a',32),21);assert.equal(eventVisualAge(events,'b',32),6);assert.equal(eventVisualAge(events,'boss',32),3);
+ assert.equal(eventVisualAge(events,'a',70),-1);assert.equal(eventVisualAge(events,'unknown',32),-1);
+ const remote={...state('backu',150),visualSpecialAge:8};assert.equal(specialState(remote).phase,'charge');assert.equal(specialState({...remote,visualSpecialAge:19}).phase,'release');
+ for(const kind of Object.keys(RELEASE)){const f=Object.freeze({...state(kind,150),visualSpecialAge:8});assert.ok(specialState(f));}
+});
