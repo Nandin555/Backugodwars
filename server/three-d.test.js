@@ -61,6 +61,8 @@ test('visual definitions preserve distinct outfits from the original 2D drawings
  assert.equal(CHARACTERS.backu.style,'backpack');
  assert.equal(CHARACTERS.lorenzo.style,'layeredHoodie');
  assert.equal(CHARACTERS.lorenzo.trim,0x8e9aa8);
+ assert.equal(CHARACTERS.lorenzo.skin,0xc58f70);
+ assert.ok(CHARACTERS.lorenzo.face>1,'Lorenzo has a wider head');
  assert.equal(CHARACTERS.hussein.trim,0x8c6a57);
  assert.equal(CHARACTERS.mischa.style,'crossbodyPuffer');
  assert.equal(CHARACTERS.goonmil.pants,0x8fc9ed);
