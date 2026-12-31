@@ -5,7 +5,7 @@ import {motionStyle} from './motion.mjs';
 export const LAB_MODES={idle:150,walk:130,run:105,turn:130,stop:115,jump:115,left:78,right:78,combo:110,kick:80,jumpKick:110,hit:85,victory:135,defeat:130};
 export function labMotion(kind,mode,t,dir,ground=425){
  const start=dir===1?275:625,dur=LAB_MODES[mode]||105;
- let offset=0,raw=0,travelDir=dir,facing=dir,weight=0,turn=0,stop=0,air=false,land=0,hit=0,side=1,attackVariant='',travel=0;
+ let offset=0,raw=0,travelDir=dir,facing=dir,weight=0,turn=0,stop=0,air=false,land=0,hit=0,side=1,attackVariant='',travel=0,displayYaw=null;
  const f={id:'lab-main',kind,x:start,y:ground,hp:150,max:150,dir,vy:0,attack:0,attackMax:0,attackType:'',team:'team'};
  const move=(speed,end=dur-22)=>{
   const elapsed=clamp(t-9,0,end),ramp=8;
@@ -24,7 +24,7 @@ export function labMotion(kind,mode,t,dir,ground=425){
    const e=clamp(t-9,0,105),forward=Math.min(e,49),back=Math.max(0,e-49);
    offset=forward*3.7-back*3.7;travel=(forward+back)*3.7;
    raw=t<9||e>=105?0:e<49?3.7:-3.7;travelDir=e<49?dir:-dir;facing=travelDir;
-   weight=raw?1:0;turn=1-smooth(Math.abs(e-49)/10);break;}
+   weight=raw?1:0;turn=1-smooth(Math.abs(e-49)/10);displayYaw=.95*dir*(1-2*smooth((e-49)/12));break;}
   case'jump':case'jumpKick':{
    const a=clamp(t-12,0,55),rise=Math.sin(Math.PI*a/55);
    f.y=ground-106*rise;f.vy=-6*Math.cos(Math.PI*a/55);air=a>0&&a<55;
@@ -43,7 +43,7 @@ export function labMotion(kind,mode,t,dir,ground=425){
  }
  f.x=start+dir*offset;f.dir=facing;
  const st=motionStyle(kind),speed=Math.abs(raw),cycle=(1.10+Math.min(1,speed/7)*.43)*st.stride;
- return{f,duration:dur,override:{speed:raw*dir,raw:raw*dir,travelDir,facing,weight,turn,stop,air,land,hit,attackSide:side,attackVariant,travel,cycle}};
+ return{f,duration:dur,override:{speed:raw*dir,raw:raw*dir,travelDir,facing,weight,turn,stop,air,land,hit,attackSide:side,attackVariant,travel,cycle,displayYaw}};
 }
 export function labSoundCues(mode,kind){
  if(mode==='left'||mode==='right')return[[18,'box'],[28,'hit']];

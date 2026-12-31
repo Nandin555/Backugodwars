@@ -113,3 +113,11 @@ test('audio requires unlock, honors volumes and mute, deduplicates events and bo
  a.setEnabled(true);a.setVolume('combat',.6);assert.equal(a.play('hit'),true);
  a.reset();assert.equal(a.events.size,0);assert.equal(a.voices.size,0);
 });
+test('turn foot placement blends over several frames and lab scrub shows intermediate turn angles',()=>{
+ const m=createCharacter('backu');let x=400;
+ for(let i=0;i<25;i++){x+=3.4;tick(m,i,{x});}
+ const before=m.legs.map(l=>l[2].getWorldPosition(new T.Vector3()));
+ x-=3.4;tick(m,25,{x,dir:-1});const after=m.legs.map(l=>l[2].getWorldPosition(new T.Vector3()));
+ assert.ok(after.every((v,i)=>v.distanceTo(before[i])<.30));
+ assert.ok(Math.abs(labMotion('backu','turn',64,1).override.displayYaw)<.1);
+});

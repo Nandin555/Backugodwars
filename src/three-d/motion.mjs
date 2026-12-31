@@ -15,7 +15,7 @@ const style={
 export function shortestAngle(from,to){return mod(to-from+Math.PI,TAU)-Math.PI;}
 export function motionStyle(kind){const [stride,lift,weight]=style[kind]||[1,1,1];return{stride,lift,weight};}
 export class MotionTracker{
- constructor(){this.x=null;this.y=null;this.ground=null;this.width=null;this.speed=0;this.raw=0;this.phase=.08;this.weight=0;this.facing=1;this.travelDir=1;this.turn=0;this.stop=0;this.land=0;this.hit=0;this.air=false;this.attackSide=1;this.attackSerial=0;this.attackVariant='';this.getUp=0;this.attackAge=-1;this.attackType='';this.lastHp=null;this.yaw=null;this.contacts=[];}
+ constructor(){this.x=null;this.y=null;this.ground=null;this.width=null;this.speed=0;this.raw=0;this.phase=.08;this.weight=0;this.facing=1;this.travelDir=1;this.turn=0;this.stop=0;this.land=0;this.hit=0;this.hitStrength=.65;this.air=false;this.attackSide=1;this.attackSerial=0;this.attackVariant='';this.getUp=0;this.attackAge=-1;this.attackType='';this.lastHp=null;this.yaw=null;this.contacts=[];this.footTargets=[null,null];}
  sample(f,frame,scale=1,{preview=false}={}){
   const dt=clamp((frame.dt??16.67)/1000,0,.1),isPaused=frame.paused&&!frame.labMotion;
   const dx=this.x==null?0:f.x-this.x,air=frame.ground-f.y>2.5;
@@ -23,7 +23,7 @@ export class MotionTracker{
   const raw=(!preview&&!isPaused&&!discontinuity&&dt>0)?dx/(dt*60):0;
   const oldWeight=this.weight,oldDir=this.travelDir;
   this.contacts.length=0;
-  if(discontinuity){this.speed=0;this.weight=0;this.phase=.08;this.air=air;this.facing=f.dir<0?-1:1;this.travelDir=this.facing;this.turn=0;this.stop=0;this.land=0;this.hit=0;this.yaw=null;this.attackAge=-1;this.attackType='';this.lastHp=f.hp;}
+  if(discontinuity){this.speed=0;this.weight=0;this.phase=.08;this.air=air;this.facing=f.dir<0?-1:1;this.travelDir=this.facing;this.turn=0;this.stop=0;this.land=0;this.hit=0;this.yaw=null;this.footTargets=[null,null];this.raw=0;this.attackAge=-1;this.attackType='';this.lastHp=f.hp;}
   this.x=f.x;this.y=f.y;this.ground=frame.ground;this.width=frame.width;
   if(preview||isPaused)return this;
   const nowDir=Math.abs(raw)>.22?Math.sign(raw):this.travelDir;
@@ -36,7 +36,7 @@ export class MotionTracker{
   if(this.air&&!air&&!discontinuity){this.land=1;this.contacts.push({type:'land',weight:1});}
   if(!this.air&&air&&!discontinuity){this.contacts.push({type:'jump',weight:1});}
   this.air=air;this.land=Math.max(0,this.land-dt*5);
-  if(this.lastHp!==null&&f.hp<this.lastHp)this.hit=1;
+  if(this.lastHp!==null&&f.hp<this.lastHp){this.hit=1;this.hitStrength=clamp(.35+(this.lastHp-f.hp)/35,.45,1);}
   if(this.lastHp!==null&&this.lastHp<=0&&f.hp>0)this.getUp=1;this.getUp=Math.max(0,this.getUp-dt*4);
   this.lastHp=f.hp;this.hit=Math.max(0,this.hit-dt*5);
   const active=f.attack>0&&['j','k','q'].includes(f.attackType),age=active?Math.max(0,(f.attackMax||0)-f.attack):-1;
@@ -75,6 +75,12 @@ export function placeFoot(model,index,frame,tracker,blend=1,{stationary=false}={
  const gait=gaitFoot(tracker.phase+index*.5,tracker.cycle||1,tracker.travelDir,motionStyle(model.kind||model.def.kind).lift*scale);
  const amount=stationary?0:tracker.weight;
  vTarget.set(root.position.x+Math.cos(yaw)*neutralX+gait.x*amount,root.position.y+sole*scale+gait.y*amount,root.position.z-Math.sin(yaw)*neutralX);
+ // In a reversal the next stride may be on a different foot. Crossfade
+ // actual foot targets over the short pivot instead of teleporting a shoe.
+ const targets=tracker.footTargets||(tracker.footTargets=[null,null]);
+ let prior=targets[index];if(!prior)prior=targets[index]=vTarget.clone();
+ const pivot=(!frame.labScrub&&tracker.turn>.01)?damping((frame.dt??16.67)/1000,24):1;
+ prior.lerp(vTarget,pivot);vTarget.copy(prior);
  body.worldToLocal(vTarget);vTarget.sub(hip.position);
  const distance=clamp(vTarget.length(),Math.abs(upper-lower)+.01,upper+lower-.003);
  if(vTarget.lengthSq()<.000001)vTarget.copy(vDown);
