@@ -59,13 +59,14 @@ const server=createServer(async(req,res)=>{
   await context.addInitScript(()=>{localStorage.setItem('legendsArenaGraphicsV1','low');localStorage.setItem('legendsArenaProfileV1',JSON.stringify({coins:321,charOwned:['backu','lorenzo']}));});
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('https://cdn.jsdelivr.net/**',route=>route.abort());
   await page.goto(base);await page.waitForFunction(()=>window.Arena3D&&!window.Arena3D.failed,{},{timeout:60000});
+  await page.waitForFunction(()=>window.Arena3D.previewCharacter!==null,{},{timeout:60000});await page.screenshot({path:'arena-3d-menu-'+viewport.width+'.png'});
   await page.locator('#trainingBtn').click();await page.waitForFunction(()=>document.querySelector('#game').dataset.renderMode==='3d',{},{timeout:60000});
   assert.equal(await page.locator('#arena3d').isVisible(),true);
   await page.keyboard.press('j');await page.keyboard.press('k');await page.keyboard.press('l');await page.keyboard.press('w');
   await page.waitForFunction(()=>document.querySelector('#bossHpNumber').textContent==='300/300');
   assert.ok(await page.evaluate(()=>window.Arena3D.models.size>=2));assert.equal(await page.locator('#specialBtn').textContent(),'SPECIAL');
-  await page.screenshot({path:'arena-3d-'+viewport.width+'.png'});
-  await page.locator('#exit').click();await page.locator('#arenaSettings summary').click();
+  await page.waitForFunction(()=>!document.querySelector('#message').textContent,{},{timeout:20000});await page.screenshot({path:'arena-3d-'+viewport.width+'.png'});
+  await page.locator('#exit').click();await page.locator('#start').click();await page.waitForFunction(()=>document.querySelector('#game').dataset.arenaStage==='school',{},{timeout:60000});await page.waitForFunction(()=>!document.querySelector('#message').textContent,{},{timeout:20000});await page.screenshot({path:'arena-3d-campaign-'+viewport.width+'.png'});await page.locator('#exit').click();await page.locator('#arenaSettings summary').click();
   await page.locator('#editControls').click();await page.locator('#controlSize').press('End');for(let i=0;i<5;i++)await page.locator('#controlSize').press('ArrowLeft');await page.locator('#controlDone').click();
   assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('legendsArenaTouchLayoutV1')).joystick.size===1.25));
   await page.locator('#arenaGraphics').selectOption('2d');await page.locator('#trainingBtn').click();

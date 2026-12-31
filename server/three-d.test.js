@@ -24,7 +24,7 @@ const fighter={x:220,y:420,dir:1,hp:150,kind:'backu',attack:0,attackMax:0,attack
 test('animations follow movement, combat and status without changing the simulation entity',()=>{
  for(const kind of roster.filter(k=>k!=='trainingDummy')){
   const m=createCharacter(kind);
-  for(const [changes,state] of [[{},'idle'],[{y:300,vy:-5},'jump'],[{y:300,vy:5},'fall'],[{attack:13,attackMax:23,attackType:'j'},'punch'],[{attack:17,attackMax:34,attackType:'k'},'kick'],[{attack:18,attackMax:42,attackType:'q'},'jumpKick'],[{attack:70,attackMax:150,attackType:'l'},'special'],[{block:true},'guard'],[{stun:5},'hit'],[{hp:0},'defeat']]){
+  for(const [changes,state] of [[{},'idle'],[{y:300,vy:-5},'jump'],[{y:300,vy:5},'fall'],[{attack:13,attackMax:23,attackType:'j'},'punch'],[{attack:17,attackMax:34,attackType:'k'},'kick'],[{attack:18,attackMax:42,attackType:'q'},'jumpKick'],[{attack:70,attackMax:150,attackType:'l'},'special'],[{block:true},'guard'],[{stun:5},'hit'],[{hp:0},'defeat'],[{victory:true},'victory']]){
    const f=Object.freeze({...fighter,kind,...changes});assert.equal(poseFor(f,420,1,0).state,state,kind);
    for(let i=0;i<5;i++)animate(m,f,{...frame,now:1200+i*16});
    m.root.traverse(o=>assert.ok([...o.position.toArray(),...o.quaternion.toArray(),...o.scale.toArray()].every(Number.isFinite)));

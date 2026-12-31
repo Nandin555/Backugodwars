@@ -6,7 +6,7 @@ export const ARENAS=Object.freeze({
  science:{name:'Wissenschafts-Arena',sky:0x15293e,fog:0x304c64,floor:0x344b62,accent:0x7de7f5,ambient:0x83bfe8,key:0xc5f0ff,fill:0x86f9e9},
  forest:{name:'Waldlichtung',sky:0x344a3a,fog:0x5b7664,floor:0x625846,accent:0xe2c784,ambient:0xcbe0bc,key:0xffe0b1,fill:0x9ee2bb},
  final:{name:'Finale Arena',sky:0x15172c,fog:0x303849,floor:0x383644,accent:0xad9cf7,ambient:0x9b9ee5,key:0xffce89,fill:0xb994ff},
- training:{name:'Trainingszentrum',sky:0x162e3a,fog:0x36576c,floor:0x344c62,accent:0x6be7d5,ambient:0x9ed6f5,key:0xfbeed5,fill:0x4adac9},
+ training:{name:'Trainingszentrum',sky:0x142632,fog:0x354c59,floor:0x34404d,accent:0x6be7d5,ambient:0xb4c4dd,key:0xffe7c4,fill:0x56d9d2},
  rooftop:{name:'Dacharena',sky:0x263957,fog:0x66708e,floor:0x53657a,accent:0x81d0ed,ambient:0xa1cffd,key:0xffcda6,fill:0x66dcfd},
  stadium:{name:'Stadion',sky:0x1a293c,fog:0x506579,floor:0x40515d,accent:0xffd087,ambient:0xa7d0fc,key:0xfff0c9,fill:0xc3e9fa}
 });
@@ -24,9 +24,9 @@ function instancedBoxes(parent,material,entries){
 }
 function floor(g,d,width,key){
  const w=Math.max(32,width+12);
- const floorMat=mat(d.floor,.84,.06);box(g,floorMat,0,-.16,0,w,.3,32);
+ const floorMat=mat(d.floor,.78,.08,0,'stone');box(g,floorMat,0,-.16,0,w,.3,32);
  // A defined fighting lane with subtle seams, no false collision obstacles.
- box(g,mat(new T.Color(d.floor).lerp(new T.Color(0xd0c7ac),.19)),0,-.003,0,w,.035,3.4);
+ box(g,mat(new T.Color(d.floor).lerp(new T.Color(0x878b83),.15),.71,.08,0,'stone'),0,-.003,0,w,.035,3.4);
  const seams=[],tiles=[];
  for(let x=-w/2;x<w/2;x+=1.5){seams.push([x,.022,0,.022,.015,3.4]);for(let z=-7;z<=6;z+=2)if(Math.abs(z)>2)tiles.push([x,-.012,z,1.45,.025,1.94]);}
  instancedBoxes(g,mat(new T.Color(d.floor).multiplyScalar(.73)),seams);
@@ -96,6 +96,44 @@ function forest(g,w,d,final){
   for(let x=-width/2;x<width/2;x+=3.8){box(g,trunk,x,.45,-4.2,2,.16,.51);box(g,trunk,x-.7,.22,-4.2,.17,.42,.42);box(g,trunk,x+.7,.22,-4.2,.17,.42,.42);}
  }
 }
+
+function trainingCentre(g,w,d){
+ const width=w+10,wall=mat(0x263641,.85,.05),panel=mat(0x3a4d59,.72,.17),base=mat(0x182833,.66,.2),accent=mat(0x78ebd8,.36,.08,.6),amber=mat(0xe5ab69,.39,.14,.35);
+ box(g,wall,0,3.8,-8.7,width,7.6,.46);
+ box(g,base,0,.48,-8.28,width,.95,.22);
+ box(g,base,0,5.82,-8.20,width,.34,.45);
+ box(g,accent,0,5.69,-7.97,width,.035,.055);
+ box(g,accent,0,.89,-8.05,width,.035,.065);
+ const frames=[],bolts=[],slats=[];
+ for(let x=-width/2+1.6;x<width/2;x+=3.3){
+  box(g,panel,x,3.32,-8.35,2.74,4.24,.19);
+  box(g,base,x,3.30,-8.20,2.42,3.87,.12);
+  box(g,mat(0x48606b,.44,.25,.02),x,4.65,-8.02,2.22,1.15,.08);
+  for(let i=0;i<2;i++){box(g,base,x-.55+i*1.10,4.65,-7.95,.045,1.16,.065);box(g,accent,x-.98+i*1.96,4.65,-7.95,.025,1.11,.065);}
+  box(g,panel,x,2.48,-8.06,2.20,1.35,.18);
+  box(g,base,x,2.60,-7.96,1.70,.30,.035);box(g,amber,x-.54,2.60,-7.92,.45,.075,.04);
+  frames.push([x-1.52,3.59,-7.88,.30,6.38,.56]);
+  for(const sign of [-1,1])for(let j=0;j<3;j++)bolts.push([x+sign*1.15,1.75+j*1.55,-7.87,.065,.065,.05]);
+  // freestanding padded equipment modules with real extruded depth and status lighting
+  if(Math.round(x/3.3)%2===0){
+   box(g,base,x,1.04,-6.87,1.68,1.96,.92);
+   box(g,panel,x,1.03,-6.35,1.49,1.65,.18);
+   box(g,mat(0x162b36),x,1.42,-6.24,1.25,.48,.07);
+   box(g,accent,x,1.43,-6.19,.97,.055,.035);
+   for(let i=0;i<3;i++)slats.push([x, .42+i*.14,-6.24,1.08,.025,.055]);
+  }else{
+   box(g,base,x,.35,-6.78,1.85,.67,1.15);
+   box(g,panel,x,.71,-6.78,1.91,.09,1.20);
+   box(g,amber,x,.37,-6.18,1.45,.06,.04);
+  }
+ }
+ instancedBoxes(g,metal,frames);instancedBoxes(g,mat(0xc4d7d7,.45,.55),bolts);instancedBoxes(g,base,slats);
+ for(let x=-width/2+2;x<width/2;x+=5){box(g,base,x,6.20,-4.7,.22,.35,7.1);box(g,accent,x,6.00,-4.7,.16,.055,3.2);}
+ for(let x=-width/2;x<width/2;x+=2.4){box(g,accent,x,.033,-2.65,.48,.018,.037);box(g,amber,x,.033,2.7,.27,.018,.045);}
+ // shallow side rails and floor panels reveal depth without obstructing the fight.
+ box(g,base,0,.095,-3.30,width,.16,.33);box(g,accent,0,.183,-3.13,width,.035,.045);
+}
+
 function bleachers(g,w,d){
  const width=w+10;
  for(let j=0;j<5;j++){box(g,mat(j%2?0x566b80:0x405366),0,.28+j*.46,-4.1-j*.82,width,.55,1.1);box(g,mat(0x9fbbca),0,.57+j*.46,-3.64-j*.82,width,.035,.055);}
@@ -106,6 +144,7 @@ export function createArena(key,width){
  if(key==='school'||key==='rooftop')buildings(g,width,d,key==='rooftop');
  else if(key==='forest'||key==='final')forest(g,width,d,key==='final');
  else if(key==='stadium')bleachers(g,width,d);
+ else if(key==='training')trainingCentre(g,width,d);
  else gym(g,width,d,key!=='gym');
  return{root:g,def:d};
 }

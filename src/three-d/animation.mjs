@@ -9,6 +9,13 @@ export function poseFor(f,ground,now,moving=0){
  const stride=Math.sin(now*(run?14:10)+f.x*.035)*Math.min(1,speed*.55);
  const base={state:'idle',bob:Math.sin(now*2.8)*.015,tilt:0,head:0,yaw:0,
   arms:[[-.16,0,.15],[-.26,0,-.15]],elbows:[-.54,-.75],legs:[[0,0,0],[0,0,0]],knees:[.08,.08]};
+ if(f.victory&&!dead){
+  const up=.16*Math.sin(now*5);base.state='victory';base.bob=.045*(1+Math.sin(now*5));base.head=.06*Math.sin(now*2);
+  if(f.kind==='basile'){base.arms=[[-.8,0,-.25],[-.8,0,.25]];base.elbows=[-1.35,-1.35];}
+  else if(f.kind==='lorenzo'||f.kind==='hussein'){base.arms=[[-.4,0,.23],[-2.5+up,0,-.22]];base.elbows=[-.8,-.35];}
+  else{base.arms=[[-2.4+up,0,.36],[-2.4-up,0,-.36]];base.elbows=[-.52,-.52];}
+  return base;
+ }
  if(dead){return {...base,state:'defeat',tilt:-1.32,arms:[[.3,0,.5],[.5,0,-.7]],elbows:[-.1,-.3],legs:[[.2,0,.2],[.2,0,-.25]],knees:[.35,.38]};}
  if(speed>.14){base.state=run?'sprint':'walk';base.bob=Math.abs(stride)*.04;base.tilt=run?-.12:-.04;
   base.legs[0][0]=stride*.66;base.legs[1][0]=-stride*.66;base.knees=[Math.max(0,-stride)*.72+.08,Math.max(0,stride)*.72+.08];
@@ -38,7 +45,7 @@ export function poseFor(f,ground,now,moving=0){
 export function animate(model,f,frame,{preview=false,angle=0}={}){
  const t=frame.now*.001,dt=clamp(frame.dt||16.67,1,60)/1000;
  const dx=model.lastX==null?0:(f.x-model.lastX)*.01667/dt;model.lastX=f.x;
- const desired=poseFor(f,frame.ground,t,preview?0:dx),s=1-Math.exp(-dt*22);
+ const desired=poseFor(frame.winners?.has(f)?{...f,victory:true}:f,frame.ground,t,preview?0:dx),s=1-Math.exp(-dt*22);
  if(model.wasAir&&frame.ground-f.y<=7&&!preview)model.land=1;
  model.wasAir=frame.ground-f.y>7;model.land=Math.max(0,(model.land||0)-dt*6);
  const blend=(o,key,value)=>{o[key]=mix(o[key],value,s);};
@@ -56,5 +63,5 @@ export function animate(model,f,frame,{preview=false,angle=0}={}){
  const blink=(t+(model.def.height||0))%4.3;for(const lid of model.lids)lid.scale.y=blink<.13?Math.sin(blink/.13*Math.PI)*.056:.001;
  if(model.bread)model.bread.visible=!!(f.baguetteReady||f.baguetteSwing||preview);
  if(model.aura){model.aura.visible=f.hp>0&&(model.def.kind==='goldenBacku'||f.mbappeTimer>0||f.attackType==='l'&&f.attack>0);model.aura.rotation.z=t*1.3;model.aura.material.opacity=.55+.14*Math.sin(t*4);}
- model.root.userData.animation=desired.state;
+ model.root.userData.animation=model.land>.3&&desired.state==='idle'?'land':desired.state;
 }

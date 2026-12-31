@@ -39,3 +39,6 @@
 .shop-avatar{touch-action:pan-y;cursor:grab}
 .shop-avatar:active{cursor:grabbing}
 .remote-special{height:4px;max-width:90px;margin:3px 0;border-radius:2px;background:linear-gradient(to right,#e8c25f var(--special-fill,100%),#152030 var(--special-fill,100%))}
+/* Keep round announcements away from the HUD and the mobile control cluster. */
+#game .message{top:25%;font-size:clamp(17px,3.2vw,37px);left:8%;right:8%;letter-spacing:.015em}
+@media(max-height:500px),(max-width:500px){#game .message{top:36%;font-size:clamp(15px,3.4vw,26px);left:15%;right:15%}}

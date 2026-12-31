@@ -46,13 +46,13 @@ function makeHair(head,d,m,highlight){
   }
   if(style==='sidepart'){const bang=ell(head,m,-.16,.20,.34,.27,.09,.08);bang.rotation.z=.49;ell(head,highlight,.08,.39,.29,.20,.045,.11).rotation.z=.45;}
  }else{
-  for(let i=0;i<7;i++){const tuft=ell(head,i%3===0?highlight:m,-.35+i*.116,.30+Math.sin(i*.64)*.065,.30,.104,style==='fringe'?.13:.075,.11);tuft.rotation.z=(i-3)*.14;}
+  for(let i=0;i<7;i++){const tuft=ell(head,i%3===0?highlight:m,-.35+i*.116,.30+Math.sin(i*.64)*.065,.28,.104,style==='fringe'?.13:.055,.085);tuft.rotation.z=(i-3)*.14;}
  }
 }
 function makeFace(p,d,skin){
  const golden=d.style==='gold',head=group(p,0,0,0);head.scale.set(d.face,1,1);
  lathe(head,skin,faceProfile,0,0,0,1,1,.84);
- const hair=golden?goldDark:mat(d.hair,.92),high=golden?goldLight:mat(new T.Color(d.hair).lerp(new T.Color(0xffffff),.18),.87);
+ const hair=golden?goldDark:mat(d.hair,.92),high=golden?goldLight:mat(new T.Color(d.hair).lerp(new T.Color(0xbda98a),.075),.87);
  for(const s of [-1,1]){
   ell(head,skin,s*.449,-.02,-.015,.095,.15,.095);
   ell(head,golden?goldDark:mat(new T.Color(d.skin).multiplyScalar(.78)),s*.482,-.025,.047,.036,.085,.022);
@@ -100,7 +100,7 @@ export function createCharacter(kind){
  if(kind==='trainingDummy')return dummy();
  const src=CHARACTERS[kind];if(!src)throw new Error('Unknown fighter: '+kind);
  const d={...src,kind},root=new T.Group(),body=group(root),pivot=group(body,0,.92,0);
- const golden=d.style==='gold',wood=d.style==='wood',skin=golden?gold:mat(d.skin,.78),cloth=golden?gold:mat(d.coat,.85),trim=golden?goldLight:mat(d.trim,.67),pants=golden?goldDark:mat(0x273144,.88),boots=golden?goldLight:sole;
+ const golden=d.style==='gold',wood=d.style==='wood',skin=golden?gold:mat(d.skin,.78),cloth=golden?gold:mat(d.coat,.87,0,0,wood?'wood':'fabric'),trim=golden?goldLight:mat(d.trim,.67),pants=golden?goldDark:mat(0x273144,.88,0,0,'fabric'),boots=golden?goldLight:sole;
  const limbMat=wood?skin:cloth,b=d.body;
  const torso=lathe(pivot,cloth,torsoProfile,0,0,0,.43*b,.88,.28*b);
  // Seam details are actual geometry, not texture placeholders.
@@ -130,7 +130,7 @@ export function createCharacter(kind){
   for(const s of [-1,1])box(pivot,trim,s*.23,.65,.237*b,.06,.31,.025);
   if(d.style==='sport'){const charm=ring(pivot,trim,0,.53,.292,.075,.10);charm.scale.y=.075;}
  }
- const belt=cyl(pivot,golden?goldDark:sole,0,.025,0,.37*b,.07);belt.scale.z=.69;
+ const belt=cyl(pivot,golden?goldDark:sole,0,.025,0,.37*b,.07);belt.scale.z=.255*b;
  box(pivot,trim,0,.028,.25*b,.15,.069,.045);
  const neckY=wood?1.19:.94;ell(pivot,skin,0,neckY,0,.135,.18,.13);
  const faceAnchor=group(pivot,0,neckY+.32,0);

@@ -1,6 +1,6 @@
 import { T,clamp } from './geometry.mjs';
 export const UNIT=64;
-export const TILT=.23, COS=Math.cos(TILT);
+export const TILT=.34, COS=Math.cos(TILT);
 export function worldPoint(x,y,width,ground){
  return {x:(x-width/2)/UNIT,y:(ground-y)/(UNIT*COS)};
 }

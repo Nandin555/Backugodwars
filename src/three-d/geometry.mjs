@@ -4,9 +4,19 @@ export { T };
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const geometries=new Map(),materials=new Map();
 export function geo(key,make){if(!geometries.has(key))geometries.set(key,make());return geometries.get(key);}
-export function mat(color,roughness=.76,metalness=0,emissive=0){
- const key=[new T.Color(color).getHexString(),roughness,metalness,emissive].join('|');
- if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({color,roughness,metalness,emissive:emissive?color:0,emissiveIntensity:emissive}));
+const textures=new Map();
+function surface(kind){
+ if(!kind)return null;if(textures.has(kind))return textures.get(kind);
+ const size=64,data=new Uint8Array(size*size*4),rng=seeded(9031);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const grain=kind==='wood'?Math.sin(x*.61+Math.sin(y*.12)*1.3)*9:kind==='fabric'?((x+y)%2?4:-4):Math.sin((x+y)*.31)*3;
+  const value=clamp(235+grain+(rng()-.5)*(kind==='stone'?26:13),0,255),i=(y*size+x)*4;data[i]=data[i+1]=data[i+2]=value;data[i+3]=255;
+ }
+ const tex=new T.DataTexture(data,size,size);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(kind==='stone'?10:3,kind==='stone'?10:3);tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;textures.set(kind,tex);return tex;
+}
+export function mat(color,roughness=.76,metalness=0,emissive=0,texture=null){
+ const key=[new T.Color(color).getHexString(),roughness,metalness,emissive,texture].join('|');
+ if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({color,roughness,metalness,emissive:emissive?color:0,emissiveIntensity:emissive,map:surface(texture)}));
  return materials.get(key);
 }
 export function mesh(parent,geometry,material,x=0,y=0,z=0,sx=1,sy=1,sz=1){

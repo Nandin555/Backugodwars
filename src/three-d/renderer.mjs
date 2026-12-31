@@ -1,4 +1,4 @@
-import { T,group,mat,box,cyl,ring,clamp } from './geometry.mjs';
+import { T,group,mat,box,cyl,ring,clamp,geo } from './geometry.mjs';
 import { createCharacter,CHARACTERS } from './characters.mjs';
 import { animate } from './animation.mjs';
 import { createArena,stageFor } from './arenas.mjs';
@@ -11,10 +11,12 @@ export const QUALITIES=Object.freeze({
 const safeGet=(key,fallback)=>{try{return localStorage.getItem(key)||fallback;}catch{return fallback;}};
 const safeSet=(key,value)=>{try{localStorage.setItem(key,value);}catch{}};
 function lighting(scene){
- const ambient=new T.HemisphereLight(0xb9e4ff,0x655547,2.25);scene.add(ambient);
- const key=new T.DirectionalLight(0xffe5cc,3.0);key.position.set(-7,12,9);key.castShadow=true;key.shadow.camera.left=-16;key.shadow.camera.right=16;key.shadow.camera.top=12;key.shadow.camera.bottom=-10;key.shadow.camera.far=45;key.shadow.bias=-.0006;key.shadow.normalBias=.025;scene.add(key,key.target);
- const rim=new T.DirectionalLight(0x83c4ff,1.8);rim.position.set(5,7,-7);scene.add(rim);
- return{ambient,key,rim};
+ const ambient=new T.HemisphereLight(0xb9e4ff,0x655547,1.40);scene.add(ambient);
+ const key=new T.DirectionalLight(0xffe5cc,3.25);key.position.set(-7,12,9);key.castShadow=true;key.shadow.camera.left=-16;key.shadow.camera.right=16;key.shadow.camera.top=12;key.shadow.camera.bottom=-10;key.shadow.camera.far=45;key.shadow.bias=-.0006;key.shadow.normalBias=.025;scene.add(key,key.target);
+ const rim=new T.DirectionalLight(0x83c4ff,2.15);rim.position.set(5,7,-7);scene.add(rim);
+ const pools=[];
+ for(const x of [-5,5]){const spot=new T.SpotLight(0xc3e9ff,105,18,.57,.75,2);spot.position.set(x,7,-3);spot.target.position.set(x*.8,0,.7);scene.add(spot,spot.target);pools.push(spot);}
+ return{ambient,key,rim,pools};
 }
 function environment(renderer){
  const scene=new T.Scene();scene.background=new T.Color(0x60758a);
@@ -23,7 +25,12 @@ function environment(renderer){
  const pm=new T.PMREMGenerator(renderer),target=pm.fromScene(scene,.07);pm.dispose();
  scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});return target;
 }
-function disposeModel(m){m?.root.removeFromParent();m?.aura?.material.dispose();}
+const shadowTexture=(()=>{const size=64,data=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const d=Math.hypot((x-31.5)/32,(y-31.5)/32),i=(y*size+x)*4;data[i]=data[i+1]=data[i+2]=5;data[i+3]=Math.round(Math.pow(Math.max(0,1-d*d),3)*210);}const t=new T.DataTexture(data,size,size);t.magFilter=T.LinearFilter;t.needsUpdate=true;return t;})();
+function disposeModel(m){m?.root.removeFromParent();m?.aura?.material.dispose();m?.shadow?.removeFromParent();m?.shadow?.material.dispose();}
+function contactShadow(parent,m){
+ const shade=new T.Mesh(geo('shadowplane',()=>new T.PlaneGeometry(1,1)),new T.MeshBasicMaterial({map:shadowTexture,transparent:true,depthWrite:false,opacity:.8}));
+ shade.rotation.x=-Math.PI/2;shade.renderOrder=2;parent.add(shade);m.shadow=shade;
+}
 function disposeArena(g){if(!g)return;g.traverse(o=>{if(o.isInstancedMesh)o.dispose();});g.removeFromParent();}
 function visibility(el){return el&&el.getClientRects().length>0&&getComputedStyle(el).display!=='none';}
 export class ArenaRenderer{
@@ -34,7 +41,7 @@ export class ArenaRenderer{
   this.render.outputColorSpace=T.SRGBColorSpace;this.render.toneMapping=T.ACESFilmicToneMapping;this.render.toneMappingExposure=1.16;
   this.render.shadowMap.type=T.PCFSoftShadowMap;
   this.scene=new T.Scene();this.light=lighting(this.scene);this.camera=new BattleCamera();
-  this.environment=environment(this.render);this.scene.environment=this.environment.texture;
+  this.environment=environment(this.render);this.scene.environment=this.environment.texture;this.scene.environmentIntensity=.65;
   this.effects=new Effects3D(this.scene);this.models=new Map();this.previewModels=new Map();this.arena=null;this.lastFrame=0;this.menuFrame=0;this.mode='menu';
   this.pref=safeGet('legendsArenaGraphicsV1','auto');if(!['auto','2d',...Object.keys(QUALITIES)].includes(this.pref))this.pref='auto';
   this.stageChoice=safeGet('legendsArenaTrainingStageV1','training');
@@ -65,8 +72,15 @@ export class ArenaRenderer{
   disposeArena(this.arena?.root);
   const a=createArena(key,buildWidth);this.arena={...a,key,buildWidth};this.scene.add(a.root);
   this.scene.background=new T.Color(a.def.sky);this.scene.fog=new T.Fog(a.def.fog,22,49);
-  this.light.ambient.color.set(a.def.ambient);this.light.key.color.set(a.def.key);this.light.rim.color.set(a.def.fill);
+  this.light.ambient.color.set(a.def.ambient);this.light.key.color.set(a.def.key);this.light.rim.color.set(a.def.fill);for(const spot of this.light.pools)spot.color.set(a.def.key);
   this.camera.reset();
+ }
+ celebrate(win){
+  const initial=this.lastBattleFrame;if(!initial||this.failed||this.pref==='2d')return;
+  const winners=new Set(initial.fighters.filter(f=>f.hp>0&&(initial.duel?(win?f===initial.marker:f!==initial.marker):(win?f.team!=='boss':f.team==='boss'))));
+  const start=performance.now(),tick=now=>{if(now-start>1900||document.querySelector('#resultbox')?.style.display!=='grid'||this.mode!=='fight')return;
+   this.battle({...initial,now,dt:16.67,paused:true,winners});requestAnimationFrame(tick);
+  };requestAnimationFrame(tick);
  }
  battle(frame){
   if(this.failed||this.pref==='2d'){this.disable();return null;}
@@ -81,22 +95,22 @@ export class ArenaRenderer{
    for(let i=0;i<frame.fighters.length;i++){
     const f=frame.fighters[i];if(!f||!Number.isFinite(f.x)||!Number.isFinite(f.y)||!CHARACTERS[f.kind])continue;
     const id=f.playerId||f.entityId||f.id||f;let m=this.models.get(id);
-    if(!m||m.def.kind&&m.def.kind!==f.kind||m.def.style==='dummy'&&f.kind!=='trainingDummy'){disposeModel(m);m=createCharacter(f.kind);m.kind=f.kind;this.models.set(id,m);this.fightersRoot.add(m.root);}
-    if(m.kind!==f.kind){disposeModel(m);m=createCharacter(f.kind);m.kind=f.kind;this.models.set(id,m);this.fightersRoot.add(m.root);}
-    seen.add(id);const p=toWorld(f.x,f.y);m.root.position.set(p.x,p.y,0);animate(m,f,frame);
+    if(!m||m.def.kind&&m.def.kind!==f.kind||m.def.style==='dummy'&&f.kind!=='trainingDummy'){disposeModel(m);m=createCharacter(f.kind);m.kind=f.kind;this.models.set(id,m);this.fightersRoot.add(m.root);contactShadow(this.fightersRoot,m);}
+    if(m.kind!==f.kind){disposeModel(m);m=createCharacter(f.kind);m.kind=f.kind;this.models.set(id,m);this.fightersRoot.add(m.root);contactShadow(this.fightersRoot,m);}
+    seen.add(id);const p=toWorld(f.x,f.y);m.root.position.set(p.x,p.y,0);if(m.shadow){m.shadow.position.set(p.x,.055,0);const height=Math.max(0,frame.ground-f.y),radius=.65+(m.def.height||2)*.17+height*.002;m.shadow.scale.set(radius*1.7,radius*.80,1);m.shadow.material.opacity=clamp(.8-height/300,.25,.8);}animate(m,f,frame);
    }
    for(const [id,m] of this.models)if(!seen.has(id)){disposeModel(m);this.models.delete(id);}
    this.effects.update(frame,toWorld,this.quality);
-   const transform=this.camera.update(frame);
+   const transform=this.camera.update(frame);this.lastBattleFrame=frame;
    const w=Math.round(frame.cssWidth),h=Math.round(frame.cssHeight),sizeKey=[w,h,this.quality.ratio].join('|');
-   if(this.lastSize!==sizeKey){this.render.setPixelRatio(Math.min(devicePixelRatio||1,this.quality.ratio));this.render.setSize(w,h,false);this.render.domElement.style.width=w+'px';this.render.domElement.style.height=h+'px';this.lastSize=sizeKey;}
+   if(this.lastSize!==sizeKey){this.render.setPixelRatio(Math.min(devicePixelRatio||1,this.quality.ratio));this.render.setSize(w,h,false);this.render.domElement.style.width=w+'px';this.render.domElement.style.height=h+'px';this.lastSize=sizeKey;this.previewSize='';}
    this.render.setClearAlpha(1);this.render.render(this.scene,this.camera.camera);
    this.render.domElement.style.display='block';this.game.classList.add('is-3d');this.game.dataset.renderMode='3d';this.game.dataset.arenaStage=key;this.game.dataset.graphicsQuality=this.pref==='auto'?this.autoLevel:this.pref;
    return transform;
   }catch(error){this.fail('3D konnte nicht gerendert werden. 2D-Modus aktiv.');console.warn(error);return null;}
  }
  setupPreview(){
-  this.previewScene=new T.Scene();this.previewScene.environment=this.environment.texture;
+  this.previewScene=new T.Scene();this.previewScene.environment=this.environment.texture;this.previewScene.environmentIntensity=.8;
   this.previewLights=lighting(this.previewScene);this.previewLights.key.castShadow=false;
   const platform=group(this.previewScene);cyl(platform,mat(0x2a3d51,.59,.36),0,-.11,0,.78,.18);cyl(platform,mat(0x557087,.5,.36),0,-.014,0,.76,.029);
   const r=ring(platform,mat(0x8de6df,.46,.2,.2),0,.015,0,.69,.025);r.rotation.x=-Math.PI/2;
@@ -133,7 +147,7 @@ export class ArenaRenderer{
   let h=CHARACTERS[kind].height;const scale=thumbnail?1.18:1.20,aspect=canvas.width/canvas.height;
   const cam=this.previewCamera;cam.left=-h*scale*aspect/2;cam.right=h*scale*aspect/2;cam.top=h*scale/2;cam.bottom=-h*scale/2;cam.position.set(0,h*.58+.35,8);cam.lookAt(0,h*.48,0);cam.updateProjectionMatrix();
   animate(m,{x:0,y:0,hp:150,dir:1,vy:0,kind},{now,dt,ground:0},{preview:true,angle});
-  this.render.setPixelRatio(1);this.render.setSize(canvas.width,canvas.height,false);this.render.setClearColor(0x000000,0);this.render.render(this.previewScene,cam);
+  const previewSize=canvas.width+'x'+canvas.height;if(this.previewSize!==previewSize){this.render.setPixelRatio(1);this.render.setSize(canvas.width,canvas.height,false);this.previewSize=previewSize;}this.render.setClearColor(0x000000,0);this.render.render(this.previewScene,cam);
   const ctx=canvas.getContext('2d');ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(this.render.domElement,0,0);ctx.restore();this.lastSize='';
  }
 }
