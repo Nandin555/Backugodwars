@@ -115,8 +115,8 @@ export class ArenaRenderer{
     seen.add(id);const p=toWorld(f.x,f.y);m.root.position.set(p.x,p.y,0);if(m.shadow){m.shadow.position.set(p.x,.055,0);const height=Math.max(0,frame.ground-f.y),radius=.65+(m.def.height||2)*.17+height*.002;m.shadow.scale.set(radius*1.7,radius*.80,1);m.shadow.material.opacity=clamp(.8-height/300,.25,.8);}animate(m,f,frame);
     if(frame.audioEnabled&&(!frame.paused||frame.labMotion)&&!m.dummy){
      const events=m.motion?.contacts||[],audio=globalThis.ArenaAudio;
-     for(const event of events)if(event.type==='step'||frame.onlineSnapshot||frame.labMotion){
-      audio?.play(event.type,{surface:key,weight:event.weight||motionStyle(f.kind).weight,pan:clamp(f.x/frame.width*2-1,-.8,.8),volume:event.type==='step'?.42:.55});
+     for(const event of events)if(event.type==='step'||event.type==='turn'||frame.onlineSnapshot||frame.labMotion){
+      audio?.play(event.type,{surface:key,weight:event.weight||motionStyle(f.kind).weight,pan:clamp(f.x/frame.width*2-1,-.8,.8),volume:event.type==='step'?.42:event.type==='turn'?.24:.55});
      }
     }
    }

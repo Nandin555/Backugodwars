@@ -19,7 +19,7 @@ export class BattleCamera{
   if(frame.labClose&&frame.marker)z=frame.marker.kind==='hagrid'||frame.marker.kind==='sahur'?1.25:1.55;
   const targetX=clamp(frame.labClose&&frame.marker?frame.marker.x:(min+max)*.5,w/(2*z),w-w/(2*z)),targetY=frame.labClose&&frame.marker?clamp(frame.ground-((frame.marker.kind==='hagrid'||frame.marker.kind==='sahur')?160:115),h/(2*z),h-h/(2*z)):h*.5;
   if(this.x==null){this.x=w*.5;this.y=h*.5;}
-  const t=1-Math.exp(-Math.min(frame.dt||16.67,80)*.007);
+  const t=frame.labScrub?1:1-Math.exp(-Math.min(frame.dt||16.67,80)*.007);
   this.zoom+=(z-this.zoom)*t;this.x+=(targetX-this.x)*t;this.y+=(targetY-this.y)*t;
   const cam=this.camera;cam.left=-w/(2*UNIT);cam.right=w/(2*UNIT);cam.top=h/(2*UNIT);cam.bottom=-h/(2*UNIT);cam.zoom=this.zoom;
   const center=worldPoint(this.x,this.y,w,frame.ground),distance=23;

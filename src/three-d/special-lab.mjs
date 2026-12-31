@@ -8,7 +8,7 @@ const kindPicker=$('fighter'),variant=$('variant'),timeline=$('timeline'),status
 for(const k of kinds){const opt=document.createElement('option');opt.value=k;opt.textContent=CHARACTERS[k].name;kindPicker.append(opt);}
 const variants=()=>{variant.replaceChildren();const options=kindPicker.value==='hagrid'?['Zauber','Rolle']:kindPicker.value==='meienberger'?['Formel','Frucht']:['Standard'];for(const label of options){const o=document.createElement('option');o.textContent=label;variant.append(o);}variant.disabled=options.length===1||$('motion').value!=='special';};
 let renderer;try{renderer=new ArenaRenderer($('lab-stage'),$('lab-overlay'));renderer.stageChoice='training';renderer.pref='medium';renderer.setQuality();}catch(e){$('lab-error').hidden=false;$('lab-error').textContent='3D-Vorschau benötigt WebGL. Das normale Spiel bleibt im 2D-Modus verfügbar.';throw e;}
-let age=0,running=true,last=performance.now(),duration=180,dir=1,roundToken=0,scrubbing=false,lastCue=-1;
+let age=0,running=true,last=performance.now(),duration=180,dir=1,roundToken=0,scrubbing=false,lastCue=-1,renderedKey='';
 const mode=$('motion');
 window.ArenaAudio?.setEnabled(false);
 $('sound').onchange=()=>{window.ArenaAudio?.setEnabled($('sound').checked);if($('sound').checked)window.ArenaAudio?.unlock();else window.ArenaAudio?.stop();};
@@ -52,6 +52,10 @@ function frameAt(k,t,now){
 function tick(now){
  requestAnimationFrame(tick);const dt=Math.min(50,now-last);last=now;
  if(running){age+=dt*.06*Number($('speed').value);if(age>duration){age=duration;running=false;scrubbing=true;$('play').textContent='Weiter';}}
+ // While paused the scene is static. Don't run WebGL at 60 Hz just to
+ // redraw the same frame; only redraw after a control/size change.
+ const key=[roundToken,age.toFixed(4),kindPicker.value,mode.value,variant.selectedIndex,dir,$('camera').value,$('target').checked,innerWidth,innerHeight].join('|');
+ if(!running&&key===renderedKey)return;
  const frame=frameAt(kindPicker.value,age,now);
  frame.dt=running?dt*Number($('speed').value):16.67;
  if(running&&$('sound').checked){
@@ -61,6 +65,6 @@ function tick(now){
   for(const [at,type] of cues)if(lastCue<at&&at<=age)window.ArenaAudio?.play(type,{character:k,surface:'training'});
  }
  lastCue=age;
- if(!renderer.battle(frame)){$('lab-error').hidden=false;$('lab-error').textContent='3D-Darstellung momentan nicht verfügbar.';}else{$('lab-stage').dataset.motion=mode.value;$('lab-stage').dataset.animationFrame=String(Math.floor(age));}
+ if(!renderer.battle(frame)){$('lab-error').hidden=false;$('lab-error').textContent='3D-Darstellung momentan nicht verfügbar.';}else{renderedKey=key;$('lab-stage').dataset.motion=mode.value;$('lab-stage').dataset.animationFrame=String(Math.floor(age));}
 }
 requestAnimationFrame(tick);

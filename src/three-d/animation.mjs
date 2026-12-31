@@ -9,12 +9,14 @@ export function poseFor(f,ground,now,moving=0,motion=null){
  const dead=f.hp<=0,stunned=(f.stun||0)>0||(f.benommenTimer||0)>0,attack=f.attackType;
  const speed=Math.abs(moving),run=speed>3.8||f.mbappeTimer>0;
  const stride=Math.sin(now*(run?14:10)+f.x*.035)*Math.min(1,speed*.55);
- const base={state:'idle',bob:Math.sin(now*2.8)*.015,tilt:0,head:0,yaw:0,spineX:0,spineY:0,spineZ:0,
+ const breath=Math.sin(now*2.55),sway=Math.sin(now*1.13);
+ const base={state:'idle',bob:breath*.012,tilt:0,head:sway*.015,yaw:0,spineX:breath*.014,spineY:sway*.026,spineZ:sway*.012,
   arms:[[-.04,0,-.15],[-.30,0,.13]],elbows:[-.25,-.85],legs:[[0,0,-.075],[-.045,0,.075]],knees:[.09,.13]};
  if(f.kind==='sahur'){base.arms=[[-.04,0,-.23],[-.06,0,.22]];base.elbows=[-.14,-.35];}
  else if(f.kind==='hagrid'||f.kind==='meienberger'){base.arms=[[-.14,0,-.24],[-.22,0,.25]];base.elbows=[-.42,-.58];}
  else if(f.kind==='lorenzo'||f.kind==='hussein'){base.arms[0][0]=-.16;base.arms[1][0]=-.39;base.elbows[1]=-1.03;}
  else if(f.kind==='basile'||f.kind==='basileClone'){base.arms=[[-.09,0,-.12],[-.15,0,.12]];base.elbows=[-.42,-.53];}
+ base.arms[0][0]+=breath*.022;base.arms[1][0]-=breath*.019;
  if(f.victory&&!dead){
   const up=.16*Math.sin(now*5);base.state='victory';base.bob=.045*(1+Math.sin(now*5));base.head=.06*Math.sin(now*2);
   if(f.kind==='basile'){base.arms=[[-.8,0,-.25],[-.8,0,.25]];base.elbows=[-1.35,-1.35];}

@@ -121,3 +121,11 @@ test('turn foot placement blends over several frames and lab scrub shows interme
  assert.ok(after.every((v,i)=>v.distanceTo(before[i])<.30));
  assert.ok(Math.abs(labMotion('backu','turn',64,1).override.displayYaw)<.1);
 });
+test('direction reversal and abrupt stop emit one quiet pivot cue each, not repeat cues at rest',()=>{
+ const m=new MotionTracker();let x=300;m.sample({...fighter,x},frame,1);
+ for(let i=0;i<18;i++){x+=3.4;m.sample({...fighter,x},frame,1);}
+ x-=3.4;m.sample({...fighter,x},frame,1);assert.equal(m.contacts.filter(e=>e.type==='turn').length,1);
+ for(let i=0;i<8;i++){x-=3.4;m.sample({...fighter,x},frame,1);}
+ m.sample({...fighter,x},frame,1);assert.equal(m.contacts.filter(e=>e.type==='turn').length,1);
+ for(let i=0;i<8;i++){m.sample({...fighter,x},frame,1);assert.equal(m.contacts.filter(e=>e.type==='turn').length,0);}
+});

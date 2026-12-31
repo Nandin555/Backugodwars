@@ -20,7 +20,7 @@
   variant/pitch variation, optional panning and explicit on/off.
 - Accepted attacks produce a swish; gameplay-confirmed damage produces the
   impact. Online sound follows new server event IDs and ignores old replayed
-  events. 3D steps follow stance transitions; classic 2D has a distance-based
+  events. 3D steps follow stance transitions, with short quieter turn/stop sounds; classic 2D has a distance-based
   fallback. Local jump and landing audio remains tied to simulation events.
 - The laboratory (special-lab.html) now previews 14 motion/action choices and
   all 14 specials with playback speed, pause, one-frame stepping, timeline,
@@ -43,9 +43,9 @@ of existing actions, not additional combos/attacks. No external footage or
 game materials were reproduced. Continuous ambient tracks are not added.
 
 Node microbenchmark (four existing rigs, 2,500 frames, warmed up, 3 samples,
-same CPU environment; animation update only, not WebGL): old 0.016–0.020 ms/frame,
-new 0.027–0.039 ms/frame. Foot placement adds a small CPU cost while retaining
-the existing mesh/texture budgets. This is not an FPS claim; browser hardware
+same CPU environment; animation update only, not WebGL): old 0.017–0.020 ms/frame,
+new 0.027–0.037 ms/frame. Foot placement adds a small CPU cost while retaining
+the existing mesh/texture budgets. The lab also skips WebGL rendering when a paused frame has not changed. This is not an FPS claim; browser hardware
 and real-device performance vary. Automatic rendering quality is retained.
 
 Regression tests cover distance-based stance, reversals, frame-rate independence,

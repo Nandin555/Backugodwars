@@ -27,8 +27,8 @@ export class MotionTracker{
   this.x=f.x;this.y=f.y;this.ground=frame.ground;this.width=frame.width;
   if(preview||isPaused)return this;
   const nowDir=Math.abs(raw)>.22?Math.sign(raw):this.travelDir;
-  if(nowDir!==oldDir&&oldWeight>.22){this.turn=1;this.phase=.08;}
-  if(Math.abs(raw)<.12&&Math.abs(this.raw)>.5)this.stop=1;
+  if(!discontinuity&&nowDir!==oldDir&&oldWeight>.22){this.turn=1;this.phase=.08;if(!air&&f.hp>0&&!f.stun&&!f.hagridPhase)this.contacts.push({type:'turn',weight:.78});}
+  if(!discontinuity&&Math.abs(raw)<.12&&Math.abs(this.raw)>.5){this.stop=1;if(!air&&f.hp>0&&!f.stun&&!f.hagridPhase)this.contacts.push({type:'turn',weight:.62});}
   this.raw=raw;this.travelDir=nowDir;
   this.speed=mix(this.speed,raw,damping(dt,raw?18:23));
   this.weight=mix(this.weight,Math.min(1,Math.abs(raw)/1.15),damping(dt,raw?14:20));

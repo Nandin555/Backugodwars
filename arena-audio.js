@@ -102,8 +102,8 @@
    const seen=new Set();
    for(const f of frame.fighters||[]){const id=f.playerId||f.entityId||f.id||f;seen.add(id);const old=this.steps.get(id),grounded=frame.ground-f.y<3;let distance=old?.distance||0;
     if(frame.online&&!frame.paused&&!old?.grounded&&old&&grounded)this.play('land',{surface:stage,pan:2*f.x/frame.width-1,volume:.35});
-    if(!frame.paused&&grounded&&old?.grounded&&f.hp>0&&!f.stun){const dx=Math.abs(f.x-old.x);if(dx<45){distance+=dx;if(distance>34){this.play('step',{surface:stage,pan:2*f.x/frame.width-1});distance%=34;}}}
-    this.steps.set(id,{x:f.x,distance,grounded});
+    if(!frame.paused&&grounded&&old?.grounded&&f.hp>0&&!f.stun){const signed=f.x-old.x,dx=Math.abs(signed);if(dx<45){if((Math.abs(old.velocity||0)>.5&&dx<.1)||(dx>.3&&old.velocity&&Math.sign(signed)!==Math.sign(old.velocity)))this.play('turn',{surface:stage,pan:2*f.x/frame.width-1,volume:.20});distance+=dx;if(distance>34){this.play('step',{surface:stage,pan:2*f.x/frame.width-1});distance%=34;}}}
+    this.steps.set(id,{x:f.x,distance,grounded,velocity:old&&!frame.paused&&Math.abs(f.x-old.x)<45?f.x-old.x:0});
    }for(const id of this.steps.keys())if(!seen.has(id))this.steps.delete(id);
   }
  }
