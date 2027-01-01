@@ -3,11 +3,14 @@ export const HEROES=['backu','goldenBacku','lorenzo','wojciech','hussein','timo'
 export const LIMIT=30, ROUND_TIME=180;
 export const DIFFICULTIES={beginner:.22,normal:.43,hard:.68,expert:.88};
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+import {terrainHeight} from './island-terrain.mjs';
+import {ISLAND_COLLIDERS} from './island-collision.mjs';
 const TAU=2*Math.PI,dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),angle=a=>Math.atan2(a.x,a.z);
 export const rectangle=(x,z,w,d,h=3,base=0)=>({x,z,w,d,h,base});
 export const HOUSES=[{x:-17,z:-14,w:9,d:8,color:0xf5c58d},{x:17,z:-15,w:9,d:8,color:0x9ed2df},{x:-17,z:3,w:8,d:7,color:0xdeb7a1}];
 export const TREES=[[-23,13],[-18,16],[-12,19],[-23,22],[-8,24],[-25,-24],[-9,-24],[23,20],[26,8],[22,-24],[-24,-3],[8,25]];
 export const STATIC_COLLIDERS=[
+ ...ISLAND_COLLIDERS,
  ...HOUSES.flatMap(h=>{const {x,z,w,d}=h;return[
   rectangle(x-w/2,z,.35,d),rectangle(x+w/2,z,.35,d),rectangle(x,z-d/2,w,.35),
   rectangle(x-(w+2.6)/4,z+d/2,(w-2.6)/2,.35),rectangle(x+(w+2.6)/4,z+d/2,(w-2.6)/2,.35)
@@ -58,7 +61,7 @@ export function contains(o,x,z,r=0){return Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o
 function orientedBounds(b){const [w,d]=b.rotation%2?[b.d,b.w]:[b.w,b.d];return {...b,w,d,base:b.base||0};}
 export function physicalWalls(){return STATIC_COLLIDERS;}
 export function surfaceHeight(s,x,z,y){
- const hillDistance=Math.hypot(x-HILL.x,z-HILL.z);let h=hillDistance<HILL.r?HILL.h*(.5+.5*Math.cos(Math.PI*hillDistance/HILL.r)):0;
+ const hillDistance=Math.hypot(x-HILL.x,z-HILL.z);let h=terrainHeight(x,z);if(hillDistance<HILL.r)h=Math.max(h,HILL.h*(.5+.5*Math.cos(Math.PI*hillDistance/HILL.r)));
  for(const b of WALKWAY){
   const bb=orientedBounds(b);if(!contains(bb,x,z))continue;
   let top=b.h+(b.base||0);
