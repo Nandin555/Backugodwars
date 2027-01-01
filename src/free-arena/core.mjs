@@ -230,7 +230,7 @@ function move(s,a,input,dt){
 }
 export function interact(s,a){
  const door=(s.doors||[]).find(d=>dist(a,d)<2.4);
- if(door){if(door.open&&contains(door,a.x,a.z,.55))return false;door.open=!door.open;emit(s,'door',a,{doorId:door.id,open:door.open});return true;}
+ if(door){if(a===s.cpu){if(door.open)return false;door.open=true;}else{if(door.open&&contains(door,a.x,a.z,.55))return false;door.open=!door.open;}emit(s,'door',a,{doorId:door.id,open:door.open});return true;}
  const c=s.crates.find(c=>!c.open&&dist(a,c)<2.4);
  if(c){c.open=true;applyPickup(s,a,c.kind);emit(s,'crate',a,{crateId:c.id});return true;}
  const p=s.pickups.find(p=>p.active&&dist(a,p)<1.9);
