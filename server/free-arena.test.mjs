@@ -75,6 +75,10 @@ test('slide starts with retained momentum, steers smoothly and ends without a sp
  step(s,{x:0,z:1,sprint:true,slide:true});assert.equal(a.sliding,true);assert.ok(Math.hypot(a.vx,a.vz)>before*.8);
  run(s,135,{x:0,z:0});assert.equal(a.sliding,false);assert.ok(Number.isFinite(a.x)&&Number.isFinite(a.z));
 });
+test('holding slide while stationary enters crouch and releases cleanly',()=>{
+ const s=make(),a=s.player;step(s,{slide:true});assert.equal(a.crouching,true);assert.equal(a.moveState,'crouch');
+ step(s,{slide:false});assert.equal(a.crouching,false);
+});
 test('holding slide before movement starts triggers when sprint speed is reached',()=>{
  const s=make(),a=s.player;run(s,50,{x:0,z:1,sprint:true,slide:true});
  assert.equal(a.sliding,true);assert.ok(a.slideTime>.1);assert.equal(a.slideTriggered,true);
