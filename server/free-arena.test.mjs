@@ -75,6 +75,10 @@ test('slide starts with retained momentum, steers smoothly and ends without a sp
  step(s,{x:0,z:1,sprint:true,slide:true});assert.equal(a.sliding,true);assert.ok(Math.hypot(a.vx,a.vz)>before*.8);
  run(s,135,{x:0,z:0});assert.equal(a.sliding,false);assert.ok(Number.isFinite(a.x)&&Number.isFinite(a.z));
 });
+test('holding slide before movement starts triggers when sprint speed is reached',()=>{
+ const s=make(),a=s.player;run(s,50,{x:0,z:1,sprint:true,slide:true});
+ assert.equal(a.sliding,true);assert.ok(a.slideTime>.1);assert.equal(a.slideTriggered,true);
+});
 test('downhill sliding gains more momentum than uphill sliding on the same hill',()=>{
  const runSlope=direction=>{
   const s=make(),a=s.player;a.x=3;a.z=-23;a.y=surfaceHeight(s,a.x,a.z,4);a.grounded=true;a.vx=direction*5.5;a.vz=0;a.sliding=true;a.slideDirX=direction;a.slideDirZ=0;
