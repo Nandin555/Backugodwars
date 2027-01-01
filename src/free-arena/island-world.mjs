@@ -83,11 +83,17 @@ function buildCoast(root){
 function buildMeadow(root){
   mound(root,-2,.02,8,.09,6,green);
   for(const [x,z] of [[-7,20],[-5,25],[1,19],[4,25],[0,28]])pineTree(root,x,z,.55);
-  // A small original farm landmark with a visible roof and open frontage.
-  box(root,white,-2,1.25,23,5,2.5,4);
+  // Open-front farm shed with a real walkable interior and a clear entrance.
+  box(root,makeMat(0xb8a17f),-2,.08,23,5.1,.16,4.1);
+  box(root,white,-4.42,1.25,23,.16,2.5,4);box(root,white,.42,1.25,23,.16,2.5,4);
+  box(root,white,-2,1.25,21.08,5,2.5,.16);
+  box(root,white,-3.6,1.25,24.92,1.8,2.5,.16);box(root,white,-.4,1.25,24.92,1.8,2.5,.16);
   const roof=box(root,rust,-2,2.8,23,5.8,.3,4.8);roof.rotation.z=.08;
   box(root,wood,-2,.75,25.05,1.4,1.5,.12);
-  for(let x=-5;x<=1;x+=2)box(root,wood,x,.18,26, .12,.36,.12);
+  // Hay bales and a workbench give the shed a usable, readable interior.
+  for(const [x,z] of [[-3.5,22],[-3.5,23.2],[-.8,22.2]])box(root,makeMat(0xc7a45e),x,.42,z,.82,.78,.72);
+  box(root,wood,-.9,.72,23.8,1.5,.12,.72);box(root,wood,-1.45,.36,23.8,.12,.72,.12);box(root,wood,-.35,.36,23.8,.12,.72,.12);
+  for(let x=-5;x<=1;x+=2)box(root,wood,x,.18,26,.12,.36,.12);
   for(let z=20;z<=26;z+=2)box(root,wood,2,.18,z,.12,.36,.12);
 }
 
