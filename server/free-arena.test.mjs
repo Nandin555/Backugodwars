@@ -132,3 +132,12 @@ test('farm shed has a walkable interior and open front entrance',()=>{
  assert.ok(blocked(s,-4.42,23));
  assert.ok(blocked(s,-2,21.08));
 });
+
+test('shared island routing can reach all six district approaches',()=>{
+ const s=make(),destinations=[[-20,-18],[15,-22],[-22,3],[24,3],[-2,23],[0,-2]];
+ for(const [x,z] of destinations){
+  const path=route(s,{x:0,z:0},{x,z});
+  assert.ok(path.length>0,'expected a route to '+x+','+z);
+  assert.ok(path.every(p=>!blocked(s,p.x,p.z,surfaceHeight(s,p.x,p.z,1e6),.44)));
+ }
+});
