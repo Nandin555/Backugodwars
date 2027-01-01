@@ -1,3 +1,5 @@
+import {T} from '../src/three-d/geometry.mjs';
+import {createIslandFoliage,updateIslandFoliage} from '../src/free-arena/island-foliage.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {HEROES,LIMIT,HOUSES,HILL,makeMatch,step,blocked,surfaceHeight,route,interact,useItem,recharge,adaptSkill,unlocked,zoneRadius,saveResult,readHistory,drainEvents,lineOfSight} from '../src/free-arena/core.mjs';
@@ -157,4 +159,15 @@ test('CPU can open a closed district door without toggling it shut again',()=>{
  assert.equal(interact(s,a),true);assert.equal(door.open,true);
  assert.equal(blocked(s,-10,-16.72),false);
  assert.equal(interact(s,a),false);assert.equal(door.open,true);
+});
+
+
+test('island foliage uses a single deterministic instanced mesh and advances its wind shader',()=>{
+ const root=new T.Group(),foliage=createIslandFoliage(root);
+ assert.equal(foliage.mesh.name,'pulse-wind-grass');
+ assert.ok(foliage.placed>=1000);
+ assert.equal(root.children.includes(foliage.mesh),true);
+ const shader={uniforms:{uPulseTime:{value:0}}};foliage.material.userData.shader=shader;
+ updateIslandFoliage(foliage,12.5);
+ assert.equal(shader.uniforms.uPulseTime.value,12.5);
 });

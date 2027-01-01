@@ -6,6 +6,7 @@ import {LIMIT,HOUSES,TREES,STATIC_COLLIDERS,WALKWAY,HILL,physicalWalls,contains,
 import {buildIslandWorld} from './island-world.mjs';
 import {addTerrain} from './island-terrain.mjs';
 import {createIslandWater,updateIslandWater} from './island-water.mjs';
+import {createIslandFoliage,updateIslandFoliage} from './island-foliage.mjs';
 const color={heal:0xff727c,shield:0x6cb3ff,material:0xffce70,charge:0xa5ffca,boost:0xc89cff};
 const dark=mat(0x233542,.72,.18),grass=mat(0x75a77a,.94,0,0,'fabric'),stone=mat(0xacc3bf,.92,0,0,'stone'),road=mat(0x626f82,.9,0,0,'stone'),wood=mat(0x9d6b48,.88,0,0,'wood'),white=mat(0xeaf2dc,.8),glass=mat(0x72c6db,.3,.20,.09);
 const beam=mat(0x4d6170,.64,.26),cyan=mat(0x6df5ef,.32,.2,.7);
@@ -164,6 +165,7 @@ function animateRig(m,a,dt,now){
   this.islandWorld=buildIslandWorld(g);
   this.roofs.push(...(this.islandWorld.roofs||[]));
   this.islandWater=createIslandWater(g);
+  this.islandFoliage=createIslandFoliage(g);
   staticBatch(g);this.worldReady=true;
  }
  load(s){
@@ -199,6 +201,7 @@ function animateRig(m,a,dt,now){
   }
   this.camera.position.lerp(this.camGoal,damping(dt,a.sliding?22:20));const desiredFov=zoom?58:a.sprinting?69:65;this.camera.fov+=(desiredFov-this.camera.fov)*damping(dt,8);this.camera.updateProjectionMatrix();this.camLook.set(a.x+sy*20,a.y+(a.swimming?(a.diving?.55:1.0):a.sliding?.98:1.35)+pitch*10,a.z+cy*20);this.camera.lookAt(this.camLook);this.camera.updateMatrixWorld(true);
   updateIslandWater(this.islandWater,now);
+  updateIslandFoliage(this.islandFoliage,now);
   // A lightweight, continuous day cycle changes the sun, sky and fog together.
   const daylight=.25+.75*(.5+.5*Math.sin(now*.035));
   this.sun.position.set(Math.cos(now*.035)*34,8+daylight*38,Math.sin(now*.035)*34);
