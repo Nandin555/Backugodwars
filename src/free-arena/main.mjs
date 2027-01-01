@@ -10,8 +10,14 @@ const DEFAULT_PC_BINDINGS={forward:'KeyW',backward:'KeyS',left:'KeyA',right:'Key
 const BIND_TITLES={forward:'Vorwärts',backward:'Rückwärts',left:'Links',right:'Rechts',sprint:'Sprint',jump:'Springen',aim:'Zielen',pulse:'Energieimpuls',interact:'Sammeln',reload:'Nachladen',heal:'Heilung',shield:'Schild',boost:'Tempo'};
 let bindingCapture=null,sprintToggle=false;
 function loadPcSettings(){
- try{const raw=JSON.parse(storage.getItem('legendsPulsePcControlsV1')||'{}'),bindings={...DEFAULT_PC_BINDINGS,...(raw.bindings||{})};return {sensitivity:clamp(Number(raw.sensitivity)||100,50,200),sprintMode:raw.sprintMode==='toggle'?'toggle':'hold',bindings};}
- catch{return {sensitivity:100,sprintMode:'hold',bindings:{...DEFAULT_PC_BINDINGS}};}
+ try{
+  const raw=JSON.parse(storage.getItem('legendsPulsePcControlsV1')||'{}'),bindings={...DEFAULT_PC_BINDINGS,...(raw.bindings||{})},used=new Set();
+  for(const key of Object.keys(DEFAULT_PC_BINDINGS)){
+   if(typeof bindings[key]!=='string'||!bindings[key]||['Escape','Tab','F11'].includes(bindings[key])||used.has(bindings[key]))bindings[key]=DEFAULT_PC_BINDINGS[key];
+   used.add(bindings[key]);
+  }
+  return {sensitivity:clamp(Number(raw.sensitivity)||100,50,200),sprintMode:raw.sprintMode==='toggle'?'toggle':'hold',bindings};
+ }catch{return {sensitivity:100,sprintMode:'hold',bindings:{...DEFAULT_PC_BINDINGS}};}
 }
 const pcSettings=loadPcSettings();
 function savePcSettings(){try{storage.setItem('legendsPulsePcControlsV1',JSON.stringify(pcSettings));}catch{}}
@@ -22,7 +28,7 @@ function keyName(code){
 function renderPcSettings(){
  $('mouseSensitivity').value=pcSettings.sensitivity;$('mouseSensitivityValue').textContent=pcSettings.sensitivity+'%';$('sprintMode').value=pcSettings.sprintMode;
  document.querySelectorAll('[data-bind]').forEach(button=>{const actionName=button.dataset.bind;button.textContent=bindingCapture===actionName?'Taste drücken…':keyName(pcSettings.bindings[actionName]);button.classList.toggle('waiting',bindingCapture===actionName);});
- const b=pcSettings.bindings;$('keyboard-help').textContent=`${keyName(b.forward)} ${keyName(b.left)} ${keyName(b.backward)} ${keyName(b.right)} · ${keyName(b.sprint)} Sprint · ${keyName(b.aim)} Zielen · Maus links/${keyName(b.pulse)} Impuls · ${keyName(b.jump)} Springen · ${keyName(b.reload)} Nachladen · ${keyName(b.interact)} Sammeln`;
+ const b=pcSettings.bindings;$('keyboard-help').textContent=`${keyName(b.forward)} ${keyName(b.left)} ${keyName(b.backward)} ${keyName(b.right)} · ${keyName(b.sprint)} Sprint · ${keyName(b.aim)}/Rechtsklick Zielen · Maus links/${keyName(b.pulse)} Impuls · ${keyName(b.jump)} Springen · ${keyName(b.reload)} Nachladen · ${keyName(b.interact)} Sammeln`;
 }
 function assignPcBinding(actionName,code){
  if(!code||['Escape','Tab','F11'].includes(code)){bindingCapture=null;renderPcSettings();$('pcSettingsHint').textContent='Diese Taste ist reserviert. Andere Taste wählen.';return;}
