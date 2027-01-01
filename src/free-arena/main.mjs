@@ -192,7 +192,7 @@ function minimap(s){
 mapCanvas.addEventListener('click',event=>{
  if(!match)return;const rect=mapCanvas.getBoundingClientRect(),scale=mapCanvas.width/(LIMIT*2);
  const x=(event.clientX-rect.left)/rect.width*mapCanvas.width,z=(event.clientY-rect.top)/rect.height*mapCanvas.height;
- waypoint={x:x/scale-LIMIT,z:z/scale-LIMIT};showToast('WEGPUNKT GESETZT',.9);updateHud();
+ const target={x:x/scale-LIMIT,z:z/scale-LIMIT};if(waypoint&&Math.hypot(waypoint.x-target.x,waypoint.z-target.z)<2.5){waypoint=null;showToast('WEGPUNKT ENTFERNT',.9);}else{waypoint=target;showToast('WEGPUNKT GESETZT',.9);}updateHud();
 });
 mapCanvas.addEventListener('contextmenu',event=>{
  event.preventDefault();if(waypoint){waypoint=null;showToast('WEGPUNKT ENTFERNT',.9);updateHud();}
