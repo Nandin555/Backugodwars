@@ -32,7 +32,7 @@ async function run(){
   await page.waitForFunction(()=>document.getElementById('game').dataset.graphics==='low'&&document.getElementById('game').dataset.cpuModelReady==='true',{},{timeout:45000});
   await page.locator('#minimap').click({position:{x:90,y:90}});
   await page.waitForFunction(()=>document.querySelector('#map-wrap span').textContent.startsWith('WEGPUNKT'));
-  await page.locator('#minimap').click({button:'right',position:{x:90,y:90}});
+  await page.locator('#minimap').click({position:{x:90,y:90}});
   await page.waitForFunction(()=>document.querySelector('#map-wrap span').textContent.startsWith('INSELKARTE'));
   assert.match(await page.locator('#heroName').textContent(),/lorenzo/i);
   assert.match(await page.locator('#cpuName').textContent(),/Backu/i);
