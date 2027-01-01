@@ -1,5 +1,6 @@
 import {ArenaView} from './view.mjs';
 import {ISLAND_REGIONS,ISLAND_POIS} from './island-world.mjs';
+import {WATER_BOUNDS} from './island-water.mjs';
 import {CHARACTERS} from '../three-d/characters.mjs';
 import {HEROES,DIFFICULTIES,adaptSkill,unlocked,readProfile,readHistory,makeMatch,step,drainEvents,saveResult,zoneRadius,LIMIT,HOUSES,TREES,clamp,lineOfSight} from './core.mjs';
 const $=id=>document.getElementById(id),game=$('game'),canvas=$('world'),audio=globalThis.ArenaAudio;
@@ -157,6 +158,7 @@ function minimap(s){
   const q=p(region.x,region.z);ctx.beginPath();ctx.arc(q.x,q.y,region.radius*scale,0,Math.PI*2);
   ctx.fillStyle=regionColors[region.id]||'#789b7d';ctx.globalAlpha=.48;ctx.fill();ctx.globalAlpha=1;
  }
+ const waterPoint=p(WATER_BOUNDS.x,WATER_BOUNDS.z);ctx.beginPath();ctx.ellipse(waterPoint.x,waterPoint.y,WATER_BOUNDS.rx*scale,WATER_BOUNDS.rz*scale,0,0,Math.PI*2);ctx.fillStyle='#438fa7';ctx.globalAlpha=.86;ctx.fill();ctx.globalAlpha=1;
  // Existing central roads, plotted in world coordinates.
  ctx.strokeStyle='#87949a';ctx.lineWidth=Math.max(3,4.8*scale);ctx.lineCap='round';
  ctx.beginPath();let a=p(-29.5,-7),b=p(29.5,-7);ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
