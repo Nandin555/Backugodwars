@@ -155,6 +155,7 @@ function animateRig(m,a,dt,now){
   for(let i=0;i<18;i++){const a=i*Math.PI/9,x=Math.sin(a)*44,z=Math.cos(a)*44;ell(g,mat(i%2?0x78a999:0x91b1a0,.97),x,-1,z,7+R()*9,1+R()*5,8+R()*4);}
   for(let x=-28;x<30;x+=4){box(g,white,x,.042,-7,.95,.02,.08);box(g,white,-5,.042,x,.08,.02,.95);}
   this.islandWorld=buildIslandWorld(g);
+  this.roofs.push(...(this.islandWorld.roofs||[]));
   this.islandWater=createIslandWater(g);
   staticBatch(g);this.worldReady=true;
  }
