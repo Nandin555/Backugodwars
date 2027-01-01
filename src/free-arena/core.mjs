@@ -33,6 +33,11 @@ export const PICKUP_PLAN=[
  [23,-4,'boost'],[0,-23,'charge'],[1,10,'charge'],[12,-9,'shield'],[-5,-6,'heal']
 ];
 export const CRATE_PLAN=[[-20,-19],[21,-20],[-20,9],[18,9],[0,24],[2,-18]];
+export const DOOR_PLAN=[
+ {id:'west-market-door',x:-10,z:-16.72,w:1.4,d:.16,h:2.5},
+ {id:'east-market-door',x:10,z:-16.72,w:1.4,d:.16,h:2.5},
+ {id:'farm-shed-door',x:-2,z:24.92,w:1.4,d:.16,h:2.5}
+];
 export function adaptSkill(history=[]){
  const recent=history.slice(-6);if(!recent.length)return .43;
  const result=recent.reduce((sum,m)=>sum+(m.won?.18:-.13)+clamp((Number(m.tags)||0)/12,0,1)*.13+((Number(m.collected)||0)>=4?.03:0),0)/recent.length;
@@ -49,7 +54,8 @@ export function makeMatch({hero='backu',opponent,difficulty='adaptive',history=[
  const make=(kind,x,z,yaw)=>({kind,x,z,y:0,vy:0,yaw,vx:0,vz:0,hp:100,shield:0,charge:6,charging:0,inventory:{heal:0,shield:0,boost:0},boost:0,stamina:100,sprintRegenDelay:0,cool:0,flash:0,tags:0,pulses:0,collected:0,itemsUsed:0,grounded:true,walk:0,stepDistance:0,lastPulse:0,aiming:false,sprinting:false,sliding:false,crouching:false,swimming:false,diving:false,slideTime:0,slideWasHeld:false,slideTriggered:false,slideDirX:0,slideDirZ:1,mantling:false,mantleTime:0,mantleDuration:.5,mantleFromX:0,mantleFromZ:0,mantleFromY:0,mantleTargetX:0,mantleTargetZ:0,mantleTargetY:0,mantleArc:0,hurdling:false,hurdleTime:0,landing:0,moveState:'idle',defeated:false});
  return {id,random,elapsed:0,finished:false,result:null,skill:difficulty==='adaptive'?adaptSkill(history):(DIFFICULTIES[difficulty]??.43),difficulty,
   player:make(player,-10,0,Math.PI/2),cpu:make(other,10,0,-Math.PI/2),pickups:PICKUP_PLAN.map(([x,z,kind],i)=>({id:'p'+i,x,z,kind,active:true})),
-  crates:CRATE_PLAN.map(([x,z],i)=>({id:'c'+i,x,z,kind:randKind(random),open:false})),pulses:[],events:[],zone:28,
+  crates:CRATE_PLAN.map(([x,z],i)=>({id:'c'+i,x,z,kind:randKind(random),open:false})),
+  doors:DOOR_PLAN.map(d=>({...d,open:false})),pulses:[],events:[],zone:28,
   ai:{goal:null,path:[],nextThink:0,action:0,lastSeen:null,patrol:0,stuckTime:0,lastX:10,lastZ:0},serial:0};
 }
 export function zoneRadius(time){
@@ -77,7 +83,7 @@ export function surfaceHeight(s,x,z,y){
 }
 export function blocked(s,x,z,y=0,r=.36,height=1.85){
  if(Math.abs(x)>LIMIT-r||Math.abs(z)>LIMIT-r)return true;
- return physicalWalls(s).some(o=>contains(o,x,z,r)&&y<o.base+o.h-.06&&y+height>o.base);
+ return physicalWalls(s).some(o=>contains(o,x,z,r)&&y<o.base+o.h-.06&&y+height>o.base)||(s.doors||[]).some(o=>!o.open&&contains(o,x,z,r)&&y<o.base+o.h-.06&&y+height>o.base);
 }
 function obstacleAhead(s,a,dx,dz){
  const size=Math.hypot(dx,dz);if(size<.05)return null;
@@ -223,6 +229,8 @@ function move(s,a,input,dt){
  a.collected++;emit(s,'pickup',a,{kind});
 }
 export function interact(s,a){
+ const door=(s.doors||[]).find(d=>dist(a,d)<2.4);
+ if(door){if(door.open&&contains(door,a.x,a.z,.55))return false;door.open=!door.open;emit(s,'door',a,{doorId:door.id,open:door.open});return true;}
  const c=s.crates.find(c=>!c.open&&dist(a,c)<2.4);
  if(c){c.open=true;applyPickup(s,a,c.kind);emit(s,'crate',a,{crateId:c.id});return true;}
  const p=s.pickups.find(p=>p.active&&dist(a,p)<1.9);
