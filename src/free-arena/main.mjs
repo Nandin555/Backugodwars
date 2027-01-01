@@ -90,7 +90,8 @@ $('action').addEventListener('pointerdown',pressAction);for(const type of ['poin
 $('action').addEventListener('click',e=>{if(e.detail===0&&performance.now()-lastActionPointer>400){action();setTimeout(stopAction,60);}});
 $('jump').onclick=()=>{edges.jump=true;};$('interact').onclick=()=>{edges.interact=true;};$('reload').onclick=()=>{edges.recharge=true;};$('reload-touch').onclick=()=>{edges.recharge=true;};
 $('aim').onclick=()=>{aim=!aim;$('aim').setAttribute('aria-pressed',String(aim));};
-$('sprint').addEventListener('pointerdown',e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);sprintHold=true;});for(const type of ['pointerup','pointercancel','lostpointercapture'])$('sprint').addEventListener(type,()=>sprintHold=false);\n$('slide').addEventListener('pointerdown',e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);slideHold=true;});for(const type of ['pointerup','pointercancel','lostpointercapture'])$('slide').addEventListener(type,()=>slideHold=false);
+$('sprint').addEventListener('pointerdown',e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);sprintHold=true;});for(const type of ['pointerup','pointercancel','lostpointercapture'])$('sprint').addEventListener(type,()=>sprintHold=false);
+$('slide').addEventListener('pointerdown',e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);slideHold=true;});for(const type of ['pointerup','pointercancel','lostpointercapture'])$('slide').addEventListener(type,()=>slideHold=false);
 for(const b of document.querySelectorAll('[data-item]'))b.onclick=()=>edges.use=b.dataset.item;
 const joy=$('joystick');
 function moveJoy(e){const r=joy.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.35),z=(e.clientY-r.top-r.height/2)/(r.height*.35),n=Math.max(1,Math.hypot(x,z));joystick={x:x/n,z:-z/n};$('joyKnob').style.transform='translate('+x/n*r.width*.25+'px,'+z/n*r.height*.25+'px)';}
