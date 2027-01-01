@@ -29,6 +29,8 @@ function renderPcSettings(){
  $('mouseSensitivity').value=pcSettings.sensitivity;$('mouseSensitivityValue').textContent=pcSettings.sensitivity+'%';$('sprintMode').value=pcSettings.sprintMode;
  document.querySelectorAll('[data-bind]').forEach(button=>{const actionName=button.dataset.bind;button.textContent=bindingCapture===actionName?'Taste drücken…':keyName(pcSettings.bindings[actionName]);button.classList.toggle('waiting',bindingCapture===actionName);});
  const b=pcSettings.bindings;$('keyboard-help').textContent=`${keyName(b.forward)} ${keyName(b.left)} ${keyName(b.backward)} ${keyName(b.right)} · ${keyName(b.sprint)} Sprint · ${keyName(b.aim)}/Rechtsklick Zielen · Maus links/${keyName(b.pulse)} Impuls · ${keyName(b.jump)} Springen · ${keyName(b.reload)} Nachladen · ${keyName(b.interact)} Sammeln`;
+ for(const [kind,label] of [['heal','Heilung'],['shield','Schild'],['boost','Tempo']])document.querySelector('[data-item="'+kind+'"] small').textContent=keyName(b[kind])+' · '+label;
+ $('reload').textContent='Nachladen · '+keyName(b.reload);
 }
 function assignPcBinding(actionName,code){
  if(!code||['Escape','Tab','F11'].includes(code)){bindingCapture=null;renderPcSettings();$('pcSettingsHint').textContent='Diese Taste ist reserviert. Andere Taste wählen.';return;}
@@ -160,11 +162,11 @@ function updateHud(){
  $('heroVitals').textContent=Math.ceil(a.hp)+' HP'+(a.shield?' · '+Math.ceil(a.shield)+' Schild':'');$('cpuVitals').textContent=Math.ceil(b.hp)+' HP'+(b.shield?' · '+Math.ceil(b.shield)+' Schild':'');
  $('stamina').style.width=clamp(a.stamina,0,100)+'%';$('staminaLabel').textContent=(a.sprinting?'SPRINT':'AUSDAUER')+' · '+Math.round(a.stamina)+'%';
  $('zoneStatus').textContent=Math.hypot(a.x,a.z)>match.zone?'AUSSERHALB DER ZONE':match.elapsed<35?'ZONE STABIL':match.elapsed<165?'ZONE SCHRUMPFT':'FINALE ZONE';
- $('energyCount').textContent=a.charging>0?'…':a.charge+'/6';$('reload').disabled=a.charge===6||a.charging>0;$('reload-touch').disabled=a.charge===6||a.charging>0;$('reload').textContent=a.charging>0?'Lädt …':'Nachladen · R';
+ $('energyCount').textContent=a.charging>0?'…':a.charge+'/6';$('reload').disabled=a.charge===6||a.charging>0;$('reload-touch').disabled=a.charge===6||a.charging>0;$('reload').textContent=a.charging>0?'Lädt …':'Nachladen · '+keyName(pcSettings.bindings.reload);
  [...$('battery').children].forEach((e,i)=>e.classList.toggle('empty',i>=a.charge));
  for(const k of ['heal','shield','boost']){$(k+'Count').textContent=a.inventory[k];document.querySelector('[data-item="'+k+'"]').disabled=!a.inventory[k];}
  const c=match.crates.find(c=>!c.open&&Math.hypot(a.x-c.x,a.z-c.z)<2.4),p=match.pickups.find(p=>p.active&&Math.hypot(a.x-p.x,a.z-p.z)<1.9);
- $('nearby').textContent=c?'E · Versorgungskiste öffnen':p?'E · Gegenstand sammeln':'';
+ $('nearby').textContent=c?keyName(pcSettings.bindings.interact)+' · Versorgungskiste öffnen':p?keyName(pcSettings.bindings.interact)+' · Gegenstand sammeln':'';
  $('crosshair').classList.toggle('aiming',aim||mouseAim||padAim);$('crosshair').classList.toggle('hit',match.cpu.flash>0);
  const marker=$('enemy-marker'),projected=view?.projectActor?.(b),visible=projected?.visible&&lineOfSight(match,a,b)&&!b.defeated;
  marker.hidden=!visible;if(visible){marker.style.left=projected.x+'px';marker.style.top=projected.y+'px';$('enemy-marker-name').textContent=CHARACTERS[b.kind].name;$('enemy-marker-hp').style.width=clamp(b.hp,0,100)+'%';}
