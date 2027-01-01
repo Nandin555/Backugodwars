@@ -9,6 +9,8 @@ on:
       - 'index.html'
       - 'tests/free-arena-browser.cjs'
       - '.github/workflows/pulse-arena-browser.yml'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
