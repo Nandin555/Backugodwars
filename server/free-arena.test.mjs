@@ -115,3 +115,12 @@ test('coastal water switches actors into swimming, diving and back onto land',()
  assert.equal(a.swimming,false);assert.equal(a.diving,false);assert.equal(a.moveState,'idle');
  assert.ok(Math.abs(a.y)<.8);
 });
+
+test('town storefronts have walkable interiors and solid exterior walls',()=>{
+ const s=make();
+ assert.equal(blocked(s,-10,-19),false);
+ assert.equal(blocked(s,-10,-16.72),false);
+ assert.ok(blocked(s,-12.48,-19));
+ assert.ok(blocked(s,10,-19)===false);
+ assert.ok(blocked(s,12.48,-19));
+});
