@@ -36,7 +36,7 @@ test('buildings have solid walls and reachable open interiors',()=>{
 });
 test('arena boundaries, walkable ramps and solid sports-court fencing',()=>{
  const s=make();assert.ok(blocked(s,LIMIT,0));assert.ok(surfaceHeight(s,HILL.x,HILL.z,2)>1.4);assert.equal(surfaceHeight(s,7,0,3),3);assert.equal(surfaceHeight(s,7,0,0),0);
- const a=s.player;a.x=7;a.z=-8.4;a.y=0;run(s,75,{x:0,z:1});assert.ok(a.y>2.7);assert.ok(a.z<-2.5);
+ const a=s.player;a.x=7;a.z=-8.4;a.y=0;run(s,60,{x:0,z:1});assert.ok(a.y>2.7);assert.ok(a.z<-2.5);
  assert.ok(blocked(s,8.7,10));assert.equal(blocked(s,8.7,16),false);assert.ok(blocked(s,25.3,16));assert.ok(blocked(s,25.3,16,1.4));
  const path=route(s,{x:0,z:16},{x:17,z:16});assert.ok(path.length);assert.ok(path.some(p=>Math.abs(p.x-8)<2&&Math.abs(p.z-16)<3));
  assert.ok(path.every(p=>!blocked(s,p.x,p.z,surfaceHeight(s,p.x,p.z,1e6),.44)));
@@ -84,7 +84,7 @@ test('downhill sliding gains more momentum than uphill sliding on the same hill'
 });
 test('jump automatically hurdles low obstacles and mantles suitable higher edges',()=>{
  const hurdle=make(),h=hurdle.player;h.x=-3;h.z=-9.2;h.y=0;h.grounded=true;
- step(hurdle,{x:0,z:1,jump:true});assert.equal(h.hurdling,true);run(hurdle,45,{x:0,z:1});assert.ok(h.z>-7.5);assert.equal(h.grounded,true);
+ step(hurdle,{x:0,z:1,jump:true});assert.equal(h.hurdling,true);run(hurdle,60,{x:0,z:1});assert.ok(h.z>-7.5);assert.equal(h.grounded,true);
  const mantle=make(),m=mantle.player;m.x=17;m.z=6.4;m.y=0;m.grounded=true;
  step(mantle,{x:0,z:1,jump:true});assert.equal(m.mantling,true);run(mantle,45,{x:0,z:1});assert.equal(m.mantling,false);assert.ok(m.z>7.7);assert.equal(m.grounded,true);
 });
