@@ -2,7 +2,7 @@
 import {T,mat,box,cyl,ell,ring,mesh,group,geo,glow,seeded} from '../three-d/geometry.mjs';
 import {createCharacter,CHARACTERS} from '../three-d/characters.mjs';
 import {damping,shortestAngle,motionStyle} from '../three-d/motion.mjs';
-import {LIMIT,HOUSES,TREES,STATIC_COLLIDERS,WALKWAY,HILL,buildBounds,physicalWalls,contains,surfaceHeight,clamp} from './core.mjs';
+import {LIMIT,HOUSES,TREES,STATIC_COLLIDERS,WALKWAY,HILL,physicalWalls,contains,surfaceHeight,lineOfSight,clamp} from './core.mjs';
 const color={heal:0xff727c,shield:0x6cb3ff,material:0xffce70,charge:0xa5ffca,boost:0xc89cff};
 const dark=mat(0x233542,.72,.18),grass=mat(0x75a77a,.94,0,0,'fabric'),stone=mat(0xacc3bf,.92,0,0,'stone'),road=mat(0x626f82,.9,0,0,'stone'),wood=mat(0x9d6b48,.88,0,0,'wood'),white=mat(0xeaf2dc,.8),glass=mat(0x72c6db,.3,.20,.09);
 const beam=mat(0x4d6170,.64,.26),cyan=mat(0x6df5ef,.32,.2,.7);
@@ -18,6 +18,10 @@ function bench(g,x,z){
  box(g,wood,x,.51,z,2.8,.16,.71);box(g,wood,x,.94,z-.31,2.8,.38,.10);
  for(const dx of [-1.0,1]){box(g,beam,x+dx,.26,z,.15,.52,.63);box(g,beam,x+dx,.72,z-.30,.11,.62,.11);}
 }
+function streetLamp(g,x,z){const pole=mat(0x344a58,.42,.48),light=glow(0xffd99a,.85);cyl(g,pole,x,1.75,z,.075,3.5,.075);cyl(g,pole,x+.42,3.42,z,.055,.9,.055).rotation.z=Math.PI/2;box(g,pole,x+.82,3.34,z,.8,.12,.30);ell(g,light,x+.82,3.20,z,.24,.12,.24);}
+function shrub(g,x,z,rng){const m=mat(0x477d59,.96,0,0,'fabric');for(let i=0;i<4;i++){const a=i*1.57,s=.35+rng()*.18;ell(g,m,x+Math.cos(a)*.35,.32+(i%2)*.08,z+Math.sin(a)*.32,s,.38,s);}}
+function fence(g,x,z,w){const rail=mat(0x526a72,.62,.25);for(let xx=-w/2;xx<=w/2+.01;xx+=1.5)cyl(g,rail,x+xx,.72,z,.045,1.4,.045);box(g,rail,x,.42,z,w,.07,.07);box(g,rail,x,1.12,z,w,.07,.07);}
+function walkwayMesh(g,b){const part=group(g,b.x,b.base||0,b.z),m=mat(0x536b78,.72,.2);part.rotation.y=(b.rotation||0)*Math.PI/2;if(b.type==='floor')box(part,m,0,b.h/2,0,b.w,b.h,b.d);else{const len=Math.hypot(b.h,b.d),panel=box(part,m,0,b.h/2,0,b.w,.18,len);panel.rotation.x=-Math.atan2(b.h,b.d);for(const x of [-b.w/2+.08,b.w/2-.08]){const rail=box(part,mat(0x647f8d,.6,.2),x,b.h/2+.12,0,.12,.15,len);rail.rotation.x=-Math.atan2(b.h,b.d);}}return part;}
 function tree(g,x,z,rng){
  const trunk=cyl(g,wood,x,1.35,z,.24,2.7,.11);trunk.rotation.z=(rng()-.5)*.1;
  const crown=group(g,x,2.65,z);crown.userData.dynamic=true;
@@ -29,7 +33,7 @@ function house(parent,h){
  box(g,foundation,0,.07,0,w+.3,.14,d+.3);box(g,wall,-w/2,1.5,0,.35,3,d);box(g,wall,w/2,1.5,0,.35,3,d);box(g,wall,0,1.5,-d/2,w,3,.35);
  for(const sign of [-1,1]){box(g,wall,sign*(w+2.6)/4,1.5,d/2,(w-2.6)/2,3,.35);box(g,roofMat,sign*(w+2.6)/4,.25,d/2+.20,(w-2.6)/2,.48,.09);}
  // The accessible doorway deliberately remains open.
- box(g,roofMat,0,2.75,d/2+.03,2.6,.5,.38);
+ box(g,roofMat,0,2.75,d/2+.03,2.6,.5,.38);box(g,wood,0,.14,d/2+.45,2.8,.28,.8);
  for(const xx of [-w*.30,w*.30]){box(g,roofMat,xx,1.67,d/2+.20,1.45,1.28,.09);box(g,glass,xx,1.67,d/2+.26,1.24,1.07,.04);box(g,white,xx,1.67,d/2+.30,.05,1.07,.035);box(g,white,xx,1.67,d/2+.30,1.22,.05,.035);}
  for(const side of [-1,1])for(const zz of [-d*.25,d*.25]){box(g,roofMat,side*(w/2+.18),1.65,zz,.09,1.2,1.3);box(g,glass,side*(w/2+.23),1.65,zz,.04,1.02,1.1);}
  // Partial roof and visible rafters keep interiors readable in a third-person camera.
@@ -38,23 +42,6 @@ function house(parent,h){
  box(roof,beam,0,.95,0,.24,.12,d+.6);
  for(const side of [-1,1]){box(g,wood,side*(w*.30),.38,-d*.25,1.1,.76,.8);box(g,white,side*w*.30,.80,-d*.25,1.15,.09,.85);}
  return {roof,x,z,w,d};
-}
-function platformMesh(parent,b,preview=false){
- const meshGroup=group(parent,b.x,b.base||0,b.z);meshGroup.rotation.y=b.rotation*Math.PI/2;
- const m=preview?new T.MeshBasicMaterial({color:b.valid?0x75f6d2:0xff7473,transparent:true,opacity:.34,depthWrite:false}):mat(b.permanent?0x5c7e8e:0x8eaec1,.66,.15);
- const edge=preview?m:mat(b.permanent?0xb8d2cf:0x526b84,.59,.2);
- if(b.type==='wall'){
-  box(meshGroup,m,0,b.h/2,0,b.w,b.h,b.d);
-  if(!preview){for(const x of [-b.w*.42,b.w*.42])box(meshGroup,edge,x,b.h/2,.025,.13,b.h+.04,b.d+.09);box(meshGroup,edge,0,b.h-.1,.025,b.w+.04,.16,b.d+.09);}
- }else if(b.type==='floor'){box(meshGroup,m,0,b.h-.12,0,b.w,.24,b.d);}
- else if(b.type==='ramp'){
-  const angle=-Math.atan2(b.h,b.d),length=Math.hypot(b.h,b.d),panel=box(meshGroup,m,0,b.h/2,0,b.w,.18,length);panel.rotation.x=angle;
-  if(!preview)for(const side of [-1,1]){const rail=box(meshGroup,edge,side*(b.w/2-.08),b.h/2+.12,0,.12,.14,length);rail.rotation.x=angle;}
- }else{
-  for(const side of [-1,1]){const panel=box(meshGroup,m,side*b.w*.25,b.h-.19,0,b.w*.56,.17,b.d);panel.rotation.z=-side*.20;}if(!preview)for(const x of [-b.w/2+.12,b.w/2-.12])for(const z of [-b.d/2+.12,b.d/2-.12])box(meshGroup,edge,x,b.h/2,z,.16,b.h,.16);
- }
- meshGroup.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=!preview;}});
- return meshGroup;
 }
 function token(g,p){
  const item=group(g,p.x,.50,p.z),m=mat(color[p.kind],.35,.2,.36);item.userData.dynamic=true;
@@ -87,16 +74,16 @@ function makeEmitter(model){
  return g;
 }
 function animateRig(m,a,dt,now){
- const speed=Math.hypot(a.vx,a.vz),run=clamp(speed/5,0,1),phase=a.walk*4.3*motionStyle(a.kind).stride,air=!a.grounded,pulse=a.lastPulse>0;
+ const speed=Math.hypot(a.vx,a.vz),run=clamp(speed/8,0,1),phase=a.walk*4.3*motionStyle(a.kind).stride,air=!a.grounded,pulse=a.lastPulse>0;
  const t=damping(dt,17),blend=(o,k,v)=>o[k]+=(v-o[k])*t;
  m.root.position.set(a.x,a.y,a.z);
  const yaw=m.root.rotation.y+shortestAngle(m.root.rotation.y,a.yaw)*damping(dt,19);m.root.rotation.y=yaw;
- blend(m.body.rotation,'z',a.defeated?-1.43:a.flash>0?.07*Math.sin(now*24):0);
+ blend(m.body.rotation,'z',a.defeated?-1.43:a.flash>0?.07*Math.sin(now*24):0);blend(m.body.rotation,'x',a.aiming?-.10:a.sprinting?-.07:0);
  blend(m.body.position,'y',a.defeated?.45:air?.04:-.06*run+Math.sin(phase*2)*.025*run);
  blend(m.pivot.rotation,'x',air?-.13:run*.13);blend(m.pivot.rotation,'y',Math.sin(phase)*.08*run);
  for(let i=0;i<2;i++){const sign=i===0?-1:1,[shoulder,elbow]=m.arms[i],[hip,knee,foot]=m.legs[i],wave=Math.sin(phase+Math.PI*i);
-  blend(shoulder.rotation,'x',a.defeated?-.4:i===1?(pulse?-1.6:-.75):air?-.55:-wave*.55*run-.22);
-  blend(shoulder.rotation,'z',sign*(a.defeated?.40:.13));blend(elbow.rotation,'x',i===1?(pulse?-.19:-.75):-.55-.25*run);
+  blend(shoulder.rotation,'x',a.defeated?-.4:i===1?(pulse?-1.6:a.aiming?-1.15:-.75):a.aiming?-.95:air?-.55:-wave*.55*run-.22);
+  blend(shoulder.rotation,'z',sign*(a.defeated?.40:.13));blend(elbow.rotation,'x',i===1?(pulse?-.19:a.aiming?-.55:-.75):a.aiming?-.62:-.55-.25*run);
   blend(hip.rotation,'x',a.defeated?.16:air?(i===0?-.40:.27):wave*.55*run);
   blend(knee.rotation,'x',a.defeated?.28:air?.62:Math.max(0,-wave)*.73*run+.06);blend(foot.rotation,'x',-(hip.rotation.x+knee.rotation.x)*.25);
  }
@@ -108,22 +95,23 @@ function animateRig(m,a,dt,now){
 export class ArenaView{
  constructor(canvas,quality='medium'){
   this.renderer=new T.WebGLRenderer({canvas,antialias:quality!=='low',alpha:false,powerPreference:'high-performance'});
-  this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;
-  this.scene=new T.Scene();this.scene.background=new T.Color(0x90bbc9);this.scene.fog=new T.Fog(0x90bbc9,40,105);
+  this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.22;
+  this.scene=new T.Scene();this.scene.background=new T.Color(0x86b7c5);this.scene.fog=new T.Fog(0x86b7c5,48,118);
   this.camera=new T.PerspectiveCamera(65,1,.1,130);this.camera.position.set(-23,5,17);
-  this.hemi=new T.HemisphereLight(0xe8f7ff,0x748c65,2.15);this.scene.add(this.hemi);
-  this.sun=new T.DirectionalLight(0xffe0ac,3.0);this.sun.position.set(-22,35,22);this.scene.add(this.sun,this.sun.target);
+  this.hemi=new T.HemisphereLight(0xe8f7ff,0x748c65,2.35);this.scene.add(this.hemi);
+  this.sun=new T.DirectionalLight(0xffe0ac,3.35);this.sun.position.set(-22,35,22);this.scene.add(this.sun,this.sun.target);
   this.sun.shadow.camera.left=-32;this.sun.shadow.camera.right=32;this.sun.shadow.camera.top=32;this.sun.shadow.camera.bottom=-32;this.sun.shadow.camera.far=85;this.sun.shadow.normalBias=.045;
   this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.setQuality(quality);
   this.world=group(this.scene);this.actors=group(this.scene);this.fx=group(this.scene);
-  this.shadows=[contactShadow(this.actors),contactShadow(this.actors)];this.crowns=[];this.roofs=[];this.tokens=new Map();this.crates=new Map();this.builds=new Map();this.pulses=[];this.flashes=[];this.preview=null;this.previewKey='';this.lastSize='';this.worldReady=false;
-  for(let i=0;i<24;i++){const p=ell(this.fx,glow(0x9effed,.9),0,0,0,.14,.14,.14);p.visible=false;this.pulses.push(p);}
+  this.shadows=[contactShadow(this.actors),contactShadow(this.actors)];this.crowns=[];this.roofs=[];this.tokens=new Map();this.crates=new Map();this.pulses=[];this.flashes=[];this.lastSize='';this.worldReady=false;
+  this.enemyRing=ring(this.actors,glow(0xffa66f,.72),0,.08,0,1.05,.035);this.enemyRing.rotation.x=-Math.PI/2;this.enemyRing.visible=false;
+  for(let i=0;i<24;i++){const p=group(this.fx);ell(p,glow(0x9effed,.95),0,0,0,.14,.14,.14);mesh(p,geo('pulse-streak',()=>new T.CylinderGeometry(.035,.055,1.05,8)),glow(0x77fff0,.85),0,0,-.48);p.visible=false;this.pulses.push(p);}
   for(let i=0;i<12;i++){const g=ring(this.fx,glow(0xffd280,.8),0,0,0,.4,.05);g.visible=false;this.flashes.push({g,age:1});}
   this.zone=mesh(this.scene,geo('pulse-zone-cylinder',()=>new T.CylinderGeometry(1,1,1,96,1,true)),new T.MeshBasicMaterial({color:0x59e2f0,side:T.DoubleSide,transparent:true,opacity:.12,depthWrite:false}),0,2,0,29,4,29);this.zone.castShadow=false;
   this.zoneRing=ring(this.scene,glow(0x8cf9ed,.85),0,.07,0,1,.012);this.zoneRing.rotation.x=-Math.PI/2;this.zoneRing.castShadow=false;
   this.makeMap();this.target=new T.Vector3();this.camGoal=new T.Vector3();this.camLook=new T.Vector3();
  }
- setQuality(q){this.quality=q;this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,q==='high'?1.5:q==='medium'?1:.75));this.renderer.shadowMap.enabled=q==='high';this.sun.castShadow=q==='high';this.sun.shadow.mapSize.set(1024,1024);this.lastSize='';}
+ setQuality(q){this.quality=q;this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,q==='high'?1.5:q==='medium'?1:.75));this.renderer.shadowMap.enabled=q!=='low';this.sun.castShadow=q!=='low';const map=q==='high'?1536:q==='medium'?768:512;this.sun.shadow.mapSize.set(map,map);this.lastSize='';}
  makeMap(){
   const g=this.world,R=seeded(67);
   box(g,grass,0,-.22,0,65,.4,65);box(g,road,0,.003,-7,59,.035,4.9);box(g,road,-5,.002,0,4.8,.035,58);
@@ -138,7 +126,13 @@ export class ArenaView{
   for(const [x,z] of TREES)this.crowns.push(tree(g,x,z,R));
   for(const h of HOUSES)this.roofs.push(house(g,h));
   for(const [x,z] of [[-3,-8],[11,13],[-11,24]])bench(g,x,z);
-  for(const b of WALKWAY)platformMesh(g,b);
+  for(const [x,z] of [[-24,-8],[-10,-16],[4,-14],[23,4],[-24,8]])streetLamp(g,x,z);
+  for(const [x,z] of [[-24,14],[-20,18],[-12,22],[-7,20],[23,19],[26,11],[21,-22],[-22,-22]])shrub(g,x,z,R);
+  fence(g,17,7.7,16);fence(g,17,24.3,16);fence(g,8.7,16,16.6);fence(g,25.3,16,16.6);
+  for(const x of [-7.6,-2.4])box(g,white,x,.12,-7,.12,.18,59);
+  for(const z of [-9.4,-4.6])box(g,white,-5,.12,z,59,.18,.12);
+  for(let z=-27;z<27;z+=5)box(g,mat(0xe2d9b8,.8),-5,.06,z,.12,.035,2.0);
+  for(const b of WALKWAY)walkwayMesh(g,b);
   // The rounded hill uses the same mathematical surface as locomotion.
   const hillGeometry=geo('pulse-hill',()=>{const n=36,rings=12,verts=[],idx=[];
    for(let j=0;j<=rings;j++)for(let i=0;i<=n;i++){const radius=j/rings*HILL.r,a=i/n*Math.PI*2;verts.push(Math.cos(a)*radius,HILL.h*(.5+.5*Math.cos(Math.PI*radius/HILL.r)),Math.sin(a)*radius);}
@@ -154,33 +148,27 @@ export class ArenaView{
   staticBatch(g);this.worldReady=true;
  }
  load(s){
-  for(const m of this.models||[]){m.root.removeFromParent();m.aura?.material.dispose();}for(const o of this.tokens.values())o.removeFromParent();for(const o of this.crates.values())o.g.removeFromParent();for(const o of this.builds.values())o.removeFromParent();this.tokens.clear();this.crates.clear();this.builds.clear();
-  this.models=[s.player,s.cpu].map(a=>{const m=createCharacter(a.kind);m.emitter=makeEmitter(m);m.root.rotation.y=a.yaw;this.actors.add(m.root);return m;});
+  for(const m of this.models||[]){m.root.removeFromParent();m.aura?.material.dispose();}for(const o of this.tokens.values())o.removeFromParent();for(const o of this.crates.values())o.g.removeFromParent();this.tokens.clear();this.crates.clear();
+  this.models=[s.player,s.cpu].map(a=>{const m=createCharacter(a.kind);m.emitter=makeEmitter(m);m.root.rotation.y=a.yaw;m.root.visible=true;this.actors.add(m.root);return m;});
   for(const p of s.pickups)this.tokens.set(p.id,token(this.actors,p));for(const c of s.crates)this.crates.set(c.id,crate(this.actors,c));
-  this.preview?.removeFromParent();this.preview=null;this.previewKey='';this.camera.position.set(s.player.x-Math.sin(s.player.yaw)*6.8,3.8,s.player.z-Math.cos(s.player.yaw)*6.8);this.camLook.set(s.player.x,1.5,s.player.z);this.camera.lookAt(this.camLook);this.smoothYaw=s.player.yaw;
+  this.enemyRing.visible=false;this.camera.position.set(s.player.x-Math.sin(s.player.yaw)*6.8,3.8,s.player.z-Math.cos(s.player.yaw)*6.8);this.camLook.set(s.player.x+Math.sin(s.player.yaw)*20,s.player.y+1.35,s.player.z+Math.cos(s.player.yaw)*20);this.camera.lookAt(this.camLook);this.camera.updateMatrixWorld(true);this.smoothYaw=s.player.yaw;
  }
- setPreview(b){
-  const key=b?[b.type,b.x,b.z,b.rotation,b.base,b.valid].join(':'):'';
-  if(key===this.previewKey)return;
-  if(this.preview){this.preview.traverse(o=>{if(o.isMesh)o.material.dispose();});this.preview.removeFromParent();}
-  this.preview=b?platformMesh(this.fx,b,true):null;this.previewKey=key;
- }
- event(e){if(e.type==='tag'||e.type==='spark'||e.type==='build'){const f=this.flashes.find(v=>v.age>=.5)||this.flashes[0];f.age=0;f.g.position.set(e.x??e.actor.x,e.y??e.actor.y+1,e.z??e.actor.z);f.g.rotation.set(0,0,0);}}
- render(s,dt,now,yaw,pitch,zoom,preview){
+ getAimAngles(actor){const dx=this.camLook.x-this.camera.position.x,dy=this.camLook.y-this.camera.position.y,dz=this.camLook.z-this.camera.position.z,len=Math.hypot(dx,dy,dz)||1,reach=60,tx=this.camera.position.x+dx/len*reach,ty=this.camera.position.y+dy/len*reach,tz=this.camera.position.z+dz/len*reach,mx=actor.x+Math.sin(actor.yaw)*.72,my=actor.y+1.38,mz=actor.z+Math.cos(actor.yaw)*.72,ax=tx-mx,ay=ty-my,az=tz-mz,h=Math.hypot(ax,az)||1;return {yaw:Math.atan2(ax,az),pitch:Math.atan2(ay,h)};}
+ projectActor(a){const p=new T.Vector3(a.x,a.y+(CHARACTERS[a.kind]?.height||2.4)+.28,a.z).project(this.camera),w=this.renderer.domElement.clientWidth,h=this.renderer.domElement.clientHeight;return {x:(p.x*.5+.5)*w,y:(-.5*p.y+.5)*h,visible:p.z>-1&&p.z<1&&p.x>-.98&&p.x<.98&&p.y>-.98&&p.y<.98};}
+ event(e){if(e.type==='tag'||e.type==='spark'){const f=this.flashes.find(v=>v.age>=.5)||this.flashes[0];f.age=0;f.g.position.set(e.x??e.actor.x,e.y??e.actor.y+1,e.z??e.actor.z);f.g.rotation.set(0,0,0);}}
+ render(s,dt,now,yaw,pitch,zoom){
   const w=this.renderer.domElement.clientWidth,h=this.renderer.domElement.clientHeight;if(w<1||h<1)return;
   const key=w+'x'+h;if(key!==this.lastSize){this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.lastSize=key;}
   this.models.forEach((m,i)=>{const a=i?s.cpu:s.player;animateRig(m,a,dt,now);const sh=this.shadows[i],floor=surfaceHeight(s,a.x,a.z,a.y+.01),height=Math.max(0,a.y-floor);sh.position.set(a.x,floor+.036,a.z);sh.scale.set(1.65+height*.24,1.25+height*.18,1);sh.material.opacity=(this.quality==='high'?.55:.95)*Math.max(.2,1-height*.3);});
   for(const p of s.pickups){const g=this.tokens.get(p.id);g.visible=p.active;g.rotation.y=now*1.7;g.position.y=.58+Math.sin(now*2+p.x)*.10;}
   for(const c of s.crates){const o=this.crates.get(c.id);o.lid.rotation.x+=(-Number(c.open)*1.65-o.lid.rotation.x)*damping(dt,12);}
-  const ids=new Set(s.builds.map(b=>b.id));for(const [id,o] of this.builds)if(!ids.has(id)){o.removeFromParent();this.builds.delete(id);}
-  for(const b of s.builds)if(!this.builds.has(b.id))this.builds.set(b.id,platformMesh(this.actors,b));
-  this.pulses.forEach((o,i)=>{const p=s.pulses[i];o.visible=!!p;if(p)o.position.set(p.x,p.y,p.z);});
+  this.pulses.forEach((o,i)=>{const p=s.pulses[i];o.visible=!!p;if(p){o.position.set(p.x,p.y,p.z);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(p.vx,p.vy,p.vz).normalize());}});
   for(const f of this.flashes){f.age+=dt;f.g.visible=f.age<.40;if(f.g.visible){f.g.scale.setScalar(.35+f.age*4);f.g.material.opacity=(1-f.age/.4)*.7;}}
   this.zone.scale.set(s.zone,4,s.zone);this.zoneRing.scale.set(s.zone,s.zone,1);
   this.crowns.forEach((c,i)=>c.rotation.z=Math.sin(now*1.6+i)*.035);
   for(const h of this.roofs){h.roof.visible=!(Math.abs(s.player.x-h.x)<h.w*.65&&Math.abs(s.player.z-h.z)<h.d*.65);}
-  this.setPreview(preview);
-  const a=s.player,dist=zoom?4.3:6.8,camHeight=zoom?2.65:3.8,side=zoom?.65:1.0;
+  this.enemyRing.visible=!s.cpu.defeated&&lineOfSight(s,s.player,s.cpu);this.enemyRing.position.set(s.cpu.x,surfaceHeight(s,s.cpu.x,s.cpu.z,s.cpu.y)+.07,s.cpu.z);this.enemyRing.scale.setScalar(1+Math.sin(now*4)*.045);
+  const a=s.player,dist=zoom?4.0:6.5,camHeight=zoom?2.55:3.65,side=zoom?.48:.85;
   this.target.set(a.x,a.y+1.45,a.z);this.smoothYaw+=shortestAngle(this.smoothYaw,yaw)*damping(dt,22);
   const sy=Math.sin(this.smoothYaw),cy=Math.cos(this.smoothYaw);
   this.camGoal.set(a.x-sy*dist+cy*side,a.y+camHeight+pitch*2,a.z-cy*dist-sy*side);
@@ -188,7 +176,7 @@ export class ArenaView{
   for(let i=1;i<=12;i++){const t=i/12,x=this.target.x+(this.camGoal.x-this.target.x)*t,z=this.target.z+(this.camGoal.z-this.target.z)*t,y=this.target.y+(this.camGoal.y-this.target.y)*t;
    if(physicalWalls(s).some(b=>contains(b,x,z,.18)&&y<b.base+b.h+.15&&y>b.base)){this.camGoal.lerp(this.target,1-Math.max(.18,(i-1)/12));break;}
   }
-  this.camera.position.lerp(this.camGoal,damping(dt,16));this.camLook.set(a.x+sy*12,a.y+1.3+pitch*10,a.z+cy*12);this.camera.lookAt(this.camLook);
+  this.camera.position.lerp(this.camGoal,damping(dt,16));this.camLook.set(a.x+sy*20,a.y+1.35+pitch*10,a.z+cy*20);this.camera.lookAt(this.camLook);this.camera.updateMatrixWorld(true);
   this.renderer.render(this.scene,this.camera);
  }
 }

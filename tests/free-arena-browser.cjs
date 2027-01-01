@@ -15,7 +15,7 @@ async function run(){
   const base='http://127.0.0.1:'+server.address().port;
   const context=await browser.newContext({viewport:{width:844,height:390},hasTouch:true,isMobile:true});
   await context.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());
-  await context.addInitScript(()=>{if(!localStorage.getItem('legendsArenaProfileV1'))localStorage.setItem('legendsArenaProfileV1',JSON.stringify({coins:20,charOwned:['backu','lorenzo']}));});
+  await context.addInitScript(()=>{if(!localStorage.getItem('legendsArenaProfileV1'))localStorage.setItem('legendsArenaProfileV1',JSON.stringify({coins:20,charOwned:['backu','goldenBacku','lorenzo','wojciech','hussein','timo','mischa','goonmil','basile','sahur','michelus','meienberger','siegenthaler','hagrid']}));});
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base);
   await page.locator('#freeArenaBtn').waitFor();
@@ -24,20 +24,21 @@ async function run(){
   await page.locator('#freeArenaBtn').click();
   await page.waitForURL('**/free-arena.html?hero=*');
   await page.locator('#hero option').first().waitFor({state:'attached'});
-  assert.equal(await page.locator('#hero option').count(),2);
+  assert.equal(await page.locator('#hero option').count(),14);
   await page.selectOption('#hero','lorenzo');await page.selectOption('#opponent','backu');
   assert.equal(await page.locator('#opponent option[value="lorenzo"]').count(),0);
   await page.selectOption('#quality','low');await page.selectOption('#difficulty','beginner');
   await page.locator('#start').click();
-  await page.waitForFunction(()=>document.getElementById('game').dataset.graphics==='low',{},{timeout:45000});
+  await page.waitForFunction(()=>document.getElementById('game').dataset.graphics==='low'&&document.getElementById('game').dataset.cpuModelReady==='true',{},{timeout:45000});
   assert.match(await page.locator('#heroName').textContent(),/lorenzo/i);
   assert.match(await page.locator('#cpuName').textContent(),/Backu/i);
+  await page.waitForFunction(()=>{const e=document.getElementById('enemy-marker');return e&&!e.hidden&&e.getBoundingClientRect().width>40;},{},{timeout:12000});
+  assert.equal(await page.locator('#build-panel').count(),0);assert.equal(await page.locator('#buildToggle').count(),0);assert.equal(await page.locator('#materials').count(),0);
+  await page.locator('#aim').tap();assert.equal(await page.locator('#aim').getAttribute('aria-pressed'),'true');
   await page.locator('#action').tap();
   await page.waitForFunction(()=>document.getElementById('energyCount').textContent==='5/6',{},{timeout:15000});
-  await page.locator('#buildToggle').tap();
-  await page.waitForFunction(()=>document.getElementById('buildState').textContent.includes('bereit'));
-  await page.locator('#action').tap();
-  await page.waitForFunction(()=>Number(document.getElementById('materials').textContent)===6,{},{timeout:15000});
+  await page.locator('#reload-touch').tap();
+  await page.waitForFunction(()=>document.getElementById('energyCount').textContent==='6/6',{},{timeout:15000});
   await page.locator('#pause').tap();
   await page.locator('#pause-panel').waitFor({state:'visible'});
   assert.equal(await page.locator('#game').getAttribute('data-state'),'paused');
@@ -48,7 +49,7 @@ async function run(){
   await page.locator('#landing').waitFor({state:'visible'});
   assert.equal(await page.locator('#game').isHidden(),true);
   assert.deepEqual(errors,[]);
-  console.log('PASS: existing menu links, WebGL, character selection, mobile impulse, building, pause, return');
+  console.log('PASS: existing menu links, WebGL, 14-character roster, visible CPU, aim/fire/reload, no-build HUD, pause, return');
   await context.close();
   const desktop=await browser.newContext({viewport:{width:1280,height:800}});
   await desktop.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());
@@ -68,12 +69,11 @@ async function run(){
   await old.locator('#hero option').first().waitFor({state:'attached'});
   await old.selectOption('#quality','medium');await old.locator('#start').click();
   await old.waitForFunction(()=>document.getElementById('game').dataset.graphics==='medium',{},{timeout:45000});
-  await old.keyboard.press('KeyB');await old.waitForFunction(()=>document.getElementById('buildState').textContent.includes('bereit'));
-  await old.keyboard.press('KeyF');await old.waitForFunction(()=>Number(document.getElementById('materials').textContent)===6);
-  await old.keyboard.press('KeyB');await old.keyboard.down('KeyW');await old.waitForTimeout(600);await old.keyboard.up('KeyW');
+  await old.keyboard.down('ShiftLeft');await old.keyboard.down('KeyW');await old.waitForTimeout(600);await old.keyboard.up('KeyW');await old.keyboard.up('ShiftLeft');
+  await old.keyboard.press('KeyR');await old.waitForTimeout(1400);
   await old.screenshot({path:'pulse-arena-desktop.png'});
   assert.deepEqual(legacyErrors,[]);
-  console.log('PASS: online menu opens and closes, classic career 2D/3D starts and exits, desktop arena keyboard');
+  console.log('PASS: online menu opens and closes, classic career 2D/3D starts and exits, desktop shooter sprint and reload');
   await desktop.close();
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 }
