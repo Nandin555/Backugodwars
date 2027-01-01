@@ -127,7 +127,7 @@ function animateRig(m,a,dt,now){
   this.zoneRing=ring(this.scene,glow(0x8cf9ed,.85),0,.07,0,1,.012);this.zoneRing.rotation.x=-Math.PI/2;this.zoneRing.castShadow=false;
   this.makeMap();this.target=new T.Vector3();this.camGoal=new T.Vector3();this.camLook=new T.Vector3();
  }
- setQuality(q){this.quality=q;this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,q==='ultra'?2:q==='high'?1.5:q==='medium'?1:.75));this.renderer.shadowMap.enabled=q!=='low';this.sun.castShadow=q!=='low';const map=q==='ultra'?2048:q==='high'?1536:q==='medium'?768:512;this.sun.shadow.mapSize.set(map,map);this.lastSize='';}
+ setQuality(q){this.quality=q;const mobile=matchMedia('(pointer:coarse)').matches||/iPhone|iPod|Android/i.test(navigator.userAgent);const requested=q==='ultra'?2:q==='high'?1.5:q==='medium'?1:.75;const mobileCap=q==='ultra'?1.35:q==='high'?1.2:q==='medium'?.9:.75;this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobile?mobileCap:requested));this.renderer.shadowMap.enabled=q!=='low';this.sun.castShadow=q!=='low';const map=mobile?(q==='ultra'?1024:q==='high'?768:q==='medium'?512:256):(q==='ultra'?2048:q==='high'?1536:q==='medium'?768:512);this.sun.shadow.mapSize.set(map,map);this.lastSize='';}
  makeMap(){
   const g=this.world,R=seeded(67);
   addTerrain(g,grass);box(g,road,0,.003,-7,59,.035,4.9);box(g,road,-5,.002,0,4.8,.035,58);
@@ -165,7 +165,7 @@ function animateRig(m,a,dt,now){
   this.islandWorld=buildIslandWorld(g);
   this.roofs.push(...(this.islandWorld.roofs||[]));
   this.islandWater=createIslandWater(g);
-  this.islandFoliage=createIslandFoliage(g);
+  const mobile=matchMedia('(pointer:coarse)').matches||/iPhone|iPod|Android/i.test(navigator.userAgent);\n  this.islandFoliage=createIslandFoliage(g,{count:mobile?520:1320});
   staticBatch(g);this.worldReady=true;
  }
  load(s){
