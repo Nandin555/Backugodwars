@@ -33,7 +33,7 @@ async function run(){
   assert.match(await page.locator('#heroName').textContent(),/lorenzo/i);
   assert.match(await page.locator('#cpuName').textContent(),/Backu/i);
   await page.waitForFunction(()=>{const e=document.getElementById('enemy-marker');return e&&!e.hidden&&e.getBoundingClientRect().width>40;},{},{timeout:12000});
-  assert.equal(await page.locator('#build-panel').count(),0);assert.equal(await page.locator('#buildToggle').count(),0);assert.equal(await page.locator('#materials').count(),0);
+  assert.equal(await page.locator('#build-panel').count(),0);assert.equal(await page.locator('#buildToggle').count(),0);assert.equal(await page.locator('#materials').count(),0);assert.equal(await page.locator('#slide').count(),1);
   await page.locator('#aim').tap();assert.equal(await page.locator('#aim').getAttribute('aria-pressed'),'true');
   await page.locator('#action').tap();
   await page.waitForFunction(()=>document.getElementById('energyCount').textContent==='5/6',{},{timeout:15000});
@@ -70,12 +70,16 @@ async function run(){
   await old.locator('#pc-settings > summary').click();
   await old.locator('[data-bind="forward"]').click();await old.keyboard.press('KeyI');
   assert.equal((await old.locator('[data-bind="forward"]').textContent()).trim(),'I');
+  await old.locator('[data-bind="slide"]').click();await old.keyboard.press('KeyC');
+  assert.equal((await old.locator('[data-bind="slide"]').textContent()).trim(),'C');
   await old.locator('#mouseSensitivity').evaluate(el=>{el.value='125';el.dispatchEvent(new Event('input',{bubbles:true}));});
   assert.equal(await old.locator('#mouseSensitivityValue').textContent(),'125%');
   await old.locator('#sprintMode').selectOption('toggle');
   await old.selectOption('#quality','medium');await old.locator('#start').click();
   await old.waitForFunction(()=>document.getElementById('game').dataset.graphics==='medium',{},{timeout:45000});
-  await old.keyboard.down('ShiftLeft');await old.keyboard.down('KeyI');await old.waitForTimeout(600);await old.keyboard.up('KeyI');await old.keyboard.up('ShiftLeft');
+  await old.keyboard.down('ShiftLeft');await old.keyboard.down('KeyI');await old.waitForTimeout(600);await old.keyboard.down('KeyC');
+  await old.waitForFunction(()=>document.getElementById('game').dataset.playerSliding==='true',{},{timeout:5000});
+  await old.keyboard.up('KeyC');await old.keyboard.up('KeyI');await old.keyboard.up('ShiftLeft');
   await old.keyboard.press('KeyR');await old.waitForTimeout(1400);
   await old.screenshot({path:'pulse-arena-desktop.png'});
   assert.deepEqual(legacyErrors,[]);

@@ -29,3 +29,6 @@
 .stamina-track{height:5px;border-radius:20px;overflow:hidden;background:#071a27;border:1px solid #88b1a551}
 .stamina-track i{display:block;width:100%;height:100%;background:linear-gradient(90deg,#7ddf9c,#d2f68d);transition:width .12s}
 @media(max-width:430px){.keybinds{grid-template-columns:1fr}.pc-settings-body>label{align-items:flex-start}}
+
+/* Dedicated slide input mirrors the PC Left-Ctrl action on touch screens. */
+.mobile-controls #slide{background:linear-gradient(145deg,#2c6570,#193b4b);border:1px solid #a4e8d1a8;box-shadow:0 5px 16px #071a2780,inset 0 1px #d7fff34a}

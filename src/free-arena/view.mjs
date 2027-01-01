@@ -74,25 +74,29 @@ function makeEmitter(model){
  return g;
 }
 function animateRig(m,a,dt,now){
- const speed=Math.hypot(a.vx,a.vz),run=clamp(speed/(a.sprinting?7.6:4.6),0,1),phase=a.walk*4.3*motionStyle(a.kind).stride*(a.sprinting?1.12:1),air=!a.grounded,pulse=a.lastPulse>0;
- const t=damping(dt,17),blend=(o,k,v)=>o[k]+=(v-o[k])*t;
+ const speed=Math.hypot(a.vx,a.vz),run=clamp(speed/(a.sprinting?8.25:5.05),0,1),phase=a.walk*4.6*motionStyle(a.kind).stride*(a.sprinting?1.2:1),air=!a.grounded,sliding=!!a.sliding,crouching=!!a.crouching,mantling=!!a.mantling,pulse=a.lastPulse>0;
+ const t=damping(dt,sliding?19:22),blend=(o,k,v)=>o[k]+=(v-o[k])*t;
  m.root.position.set(a.x,a.y,a.z);
- const yaw=m.root.rotation.y+shortestAngle(m.root.rotation.y,a.yaw)*damping(dt,19);m.root.rotation.y=yaw;
- blend(m.body.rotation,'z',a.defeated?-1.43:a.flash>0?.07*Math.sin(now*24):0);blend(m.body.rotation,'x',a.aiming?-.10:a.sprinting?-.16:-.035*run);
- blend(m.body.position,'y',a.defeated?.45:air?.04:-.06*run+Math.sin(phase*2)*.025*run);
- blend(m.pivot.rotation,'x',air?-.13:run*(a.sprinting?.18:.13));blend(m.pivot.rotation,'y',Math.sin(phase)*.08*run);
- for(let i=0;i<2;i++){const sign=i===0?-1:1,[shoulder,elbow]=m.arms[i],[hip,knee,foot]=m.legs[i],wave=Math.sin(phase+Math.PI*i),swing=a.sprinting?.82:.55;
-  blend(shoulder.rotation,'x',a.defeated?-.4:i===1?(pulse?-1.6:a.aiming?-1.15:-.75):a.aiming?-.95:air?-.55:-wave*swing*run-.22);
-  blend(shoulder.rotation,'z',sign*(a.defeated?.40:.13));blend(elbow.rotation,'x',i===1?(pulse?-.19:a.aiming?-.55:-.75):a.aiming?-.62:-.55-.25*run);
-  blend(hip.rotation,'x',a.defeated?.16:air?(i===0?-.40:.27):wave*(a.sprinting?.78:.55)*run);
-  blend(knee.rotation,'x',a.defeated?.28:air?.62:Math.max(0,-wave)*(a.sprinting?1:.73)*run+.06);blend(foot.rotation,'x',-(hip.rotation.x+knee.rotation.x)*.25);
+ const yaw=m.root.rotation.y+shortestAngle(m.root.rotation.y,a.yaw)*damping(dt,22);m.root.rotation.y=yaw;
+ blend(m.body.rotation,'z',a.defeated?-1.43:a.flash>0?.07*Math.sin(now*24):sliding?-.10:crouching?-.05:mantling?.06:0);
+ blend(m.body.rotation,'x',a.defeated?-.3:mantling?-.28:sliding?.34:crouching?.18:a.aiming?-.10:a.sprinting?-.20:-.035*run);
+ blend(m.body.position,'y',a.defeated?.45:sliding?-.22:crouching?-.13:air?.04:-.06*run+Math.sin(phase*2)*.025*run);
+ blend(m.pivot.rotation,'x',sliding?.22:crouching?.16:air?-.13:run*(a.sprinting?.18:.13));
+ blend(m.pivot.rotation,'y',Math.sin(phase)*.08*run);
+ for(let i=0;i<2;i++){
+  const sign=i===0?-1:1,[shoulder,elbow]=m.arms[i],[hip,knee,foot]=m.legs[i],wave=Math.sin(phase+Math.PI*i),swing=a.sprinting?.88:.58;
+  blend(shoulder.rotation,'x',a.defeated?-.4:mantling?(i===0?-1.72:-1.48):sliding?(i===0?-.92:-.58):crouching?-.58:i===1?(pulse?-1.6:a.aiming?-1.15:-.75):a.aiming?-.95:air?-.55:-wave*swing*run-.22);
+  blend(shoulder.rotation,'z',sign*(a.defeated?.40:sliding?.24:mantling?.12:.13));
+  blend(elbow.rotation,'x',mantling?-1.12:sliding?(i===0?-.88:-.58):crouching?-.48:i===1?(pulse?-.19:a.aiming?-.55:-.75):a.aiming?-.62:-.55-.25*run);
+  blend(hip.rotation,'x',a.defeated?.16:mantling?(i===0?-.58:.42):sliding?(i===0?1.05:-.68):crouching?.48:air?(i===0?-.40:.27):wave*(a.sprinting?.84:.55)*run);
+  blend(knee.rotation,'x',a.defeated?.28:mantling?.58:sliding?(i===0?1.36:.94):crouching?.82:air?.62:Math.max(0,-wave)*(a.sprinting?1:.73)*run+.06);
+  blend(foot.rotation,'x',sliding?-.28:-(hip.rotation.x+knee.rotation.x)*.25);
  }
  const blink=(now+(m.def.height||0))%4.7;for(const l of m.lids)blend(l.scale,'y',Math.max(.001,blink<.14?.044*Math.sin(blink/.14*Math.PI):.001));
  if(m.aura)m.aura.visible=a.kind==='goldenBacku'&&!a.defeated;
  if(m.bread)m.bread.visible=false;
  m.emitter.scale.setScalar(pulse?1.22:1);
-}
-export class ArenaView{
+}export class ArenaView{
  constructor(canvas,quality='medium'){
   this.renderer=new T.WebGLRenderer({canvas,antialias:quality!=='low',alpha:false,powerPreference:'high-performance'});
   this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.22;
@@ -107,6 +111,7 @@ export class ArenaView{
   this.enemyRing=ring(this.actors,glow(0xffa66f,.72),0,.08,0,1.05,.035);this.enemyRing.rotation.x=-Math.PI/2;this.enemyRing.visible=false;
   for(let i=0;i<24;i++){const p=group(this.fx);ell(p,glow(0x9effed,.95),0,0,0,.14,.14,.14);mesh(p,geo('pulse-streak',()=>new T.CylinderGeometry(.035,.055,1.05,8)),glow(0x77fff0,.85),0,0,-.48);p.visible=false;this.pulses.push(p);}
   for(let i=0;i<12;i++){const g=ring(this.fx,glow(0xffd280,.8),0,0,0,.4,.05);g.visible=false;this.flashes.push({g,age:1});}
+  this.slideDust=Array.from({length:10},()=>{const d=ell(this.fx,glow(0xb9d0c2,.18),0,0,0,.12,.05,.12);d.visible=false;return d;});
   this.zone=mesh(this.scene,geo('pulse-zone-cylinder',()=>new T.CylinderGeometry(1,1,1,96,1,true)),new T.MeshBasicMaterial({color:0x59e2f0,side:T.DoubleSide,transparent:true,opacity:.12,depthWrite:false}),0,2,0,29,4,29);this.zone.castShadow=false;
   this.zoneRing=ring(this.scene,glow(0x8cf9ed,.85),0,.07,0,1,.012);this.zoneRing.rotation.x=-Math.PI/2;this.zoneRing.castShadow=false;
   this.makeMap();this.target=new T.Vector3();this.camGoal=new T.Vector3();this.camLook=new T.Vector3();
@@ -165,19 +170,20 @@ export class ArenaView{
   for(const c of s.crates){const o=this.crates.get(c.id);o.lid.rotation.x+=(-Number(c.open)*1.65-o.lid.rotation.x)*damping(dt,12);}
   this.pulses.forEach((o,i)=>{const p=s.pulses[i];o.visible=!!p;if(p){o.position.set(p.x,p.y,p.z);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(p.vx,p.vy,p.vz).normalize());}});
   for(const f of this.flashes){f.age+=dt;f.g.visible=f.age<.40;if(f.g.visible){f.g.scale.setScalar(.35+f.age*4);f.g.material.opacity=(1-f.age/.4)*.7;}}
+  const actor=s.player;this.slideDust.forEach((d,i)=>{if(!actor.sliding){d.visible=false;return;}const p=(now*2.4+i/10)%1,side=(i%2?1:-1)*(.16+p*.34),back=.35+p*1.2;d.visible=true;d.position.set(actor.x-actor.slideDirX*back-actor.slideDirZ*side,surfaceHeight(s,actor.x,actor.z,actor.y+.1)+.06+p*.42,actor.z-actor.slideDirZ*back+actor.slideDirX*side);d.scale.setScalar(.55+p*1.35);d.material.opacity=(1-p)*.22;});
   this.zone.scale.set(s.zone,4,s.zone);this.zoneRing.scale.set(s.zone,s.zone,1);
   this.crowns.forEach((c,i)=>c.rotation.z=Math.sin(now*1.6+i)*.035);
   for(const h of this.roofs){h.roof.visible=!(Math.abs(s.player.x-h.x)<h.w*.65&&Math.abs(s.player.z-h.z)<h.d*.65);}
   this.enemyRing.visible=!s.cpu.defeated&&lineOfSight(s,s.player,s.cpu);this.enemyRing.position.set(s.cpu.x,surfaceHeight(s,s.cpu.x,s.cpu.z,s.cpu.y)+.07,s.cpu.z);this.enemyRing.scale.setScalar(1+Math.sin(now*4)*.045);
-  const a=s.player,dist=zoom?4.0:6.5,camHeight=zoom?2.55:3.65,side=zoom?.48:.85;
-  this.target.set(a.x,a.y+1.45,a.z);this.smoothYaw+=shortestAngle(this.smoothYaw,yaw)*damping(dt,22);
+  const a=s.player,dist=zoom?4.0:a.sliding?4.55:a.sprinting?5.95:5.25,camHeight=zoom?2.55:a.sliding?2.35:a.sprinting?3.30:2.95,side=zoom?.48:.72;
+  this.target.set(a.x,a.y+(a.sliding?.98:1.45),a.z);this.smoothYaw+=shortestAngle(this.smoothYaw,yaw)*damping(dt,22);
   const sy=Math.sin(this.smoothYaw),cy=Math.cos(this.smoothYaw);
   this.camGoal.set(a.x-sy*dist+cy*side,a.y+camHeight+pitch*2,a.z-cy*dist-sy*side);
   // Camera collision is a presentation-only ray along the desired camera path.
   for(let i=1;i<=12;i++){const t=i/12,x=this.target.x+(this.camGoal.x-this.target.x)*t,z=this.target.z+(this.camGoal.z-this.target.z)*t,y=this.target.y+(this.camGoal.y-this.target.y)*t;
    if(physicalWalls(s).some(b=>contains(b,x,z,.18)&&y<b.base+b.h+.15&&y>b.base)){this.camGoal.lerp(this.target,1-Math.max(.18,(i-1)/12));break;}
   }
-  this.camera.position.lerp(this.camGoal,damping(dt,16));this.camLook.set(a.x+sy*20,a.y+1.35+pitch*10,a.z+cy*20);this.camera.lookAt(this.camLook);this.camera.updateMatrixWorld(true);
+  this.camera.position.lerp(this.camGoal,damping(dt,a.sliding?22:20));const desiredFov=zoom?58:a.sprinting?69:65;this.camera.fov+=(desiredFov-this.camera.fov)*damping(dt,8);this.camera.updateProjectionMatrix();this.camLook.set(a.x+sy*20,a.y+(a.sliding?.98:1.35)+pitch*10,a.z+cy*20);this.camera.lookAt(this.camLook);this.camera.updateMatrixWorld(true);
   this.renderer.render(this.scene,this.camera);
  }
 }
