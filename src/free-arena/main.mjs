@@ -63,7 +63,7 @@ $('touchReset').onclick=()=>{for(const [key,[def]] of Object.entries(touchSettin
 updateTouchSettings(false);renderPcSettings();
 function showToast(msg,duration=1.4){$('toast').textContent=msg;toastTime=duration;}
 function selectedQuality(){return qualityPicker.value==='auto'?(matchMedia('(pointer:coarse)').matches||(navigator.hardwareConcurrency||4)<6?'low':'medium'):qualityPicker.value;}
-function clearInput(){keys.clear();joyId=null;joystick={x:0,z:0};$('joyKnob').style.transform='';lookId=null;lookPoint=null;lookDrag=false;actionHold=false;sprintHold=false;sprintToggle=false;mouseAim=false;padAim=false;aim=false;$('aim').setAttribute('aria-pressed','false');for(const k in edges)edges[k]=k==='use'?null:false;padPrev=[];}
+function clearInput(){bindingCapture=null;keys.clear();joyId=null;joystick={x:0,z:0};$('joyKnob').style.transform='';lookId=null;lookPoint=null;lookDrag=false;actionHold=false;sprintHold=false;sprintToggle=false;mouseAim=false;padAim=false;aim=false;$('aim').setAttribute('aria-pressed','false');for(const k in edges)edges[k]=k==='use'?null:false;padPrev=[];}
 function start(){
  $('error').hidden=true;
  try{quality=selectedQuality();if(!view)view=new ArenaView(canvas,quality);else view.setQuality(quality);}
