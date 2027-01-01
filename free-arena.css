@@ -32,3 +32,5 @@
 
 /* Dedicated slide input mirrors the PC Left-Ctrl action on touch screens. */
 .mobile-controls #slide{background:linear-gradient(145deg,#2c6570,#193b4b);border:1px solid #a4e8d1a8;box-shadow:0 5px 16px #071a2780,inset 0 1px #d7fff34a}
+
+#map-wrap.expanded{z-index:19;left:50%;top:50%;width:min(78vw,78vh,760px);transform:translate(-50%,-50%);padding:12px;background:#0a1b28f2;border-color:#d5fff0a0;box-shadow:0 0 0 100vmax #03111bd1,0 24px 90px #000b}#map-wrap.expanded span{display:block;padding:8px 2px 2px;font-size:11px}#map-wrap.expanded canvas{cursor:crosshair}#map-toggle[aria-pressed=true]{background:#76b8a8;color:#10242c}
