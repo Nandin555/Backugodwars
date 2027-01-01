@@ -3,11 +3,11 @@ import {CHARACTERS} from '../three-d/characters.mjs';
 import {HEROES,DIFFICULTIES,adaptSkill,unlocked,readProfile,readHistory,makeMatch,step,drainEvents,saveResult,zoneRadius,LIMIT,HOUSES,TREES,clamp,lineOfSight} from './core.mjs';
 const $=id=>document.getElementById(id),game=$('game'),canvas=$('world'),audio=globalThis.ArenaAudio;
 const storage=localStorage;let match=null,view=null,paused=false,quality='medium',yaw=0,pitch=0,aim=false,toastTime=0,now=0,last=0,acc=0,lastUi=0,adaptiveSamples=[],sampleAt=0,sound=true,finishedAt=0;
-let padPrev=[],lastActionPointer=0,joystick={x:0,z:0},joyId=null,lookId=null,lookPoint=null,lookDrag=false,actionHold=false,sprintHold=false,mouseAim=false,padAim=false;
+let padPrev=[],lastActionPointer=0,joystick={x:0,z:0},joyId=null,lookId=null,lookPoint=null,lookDrag=false,actionHold=false,sprintHold=false,slideHold=false,mouseAim=false,padAim=false;
 const keys=new Set(),edges={jump:false,interact:false,recharge:false,pulse:false,use:null},reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hero=$('hero'),opponent=$('opponent'),difficulty=$('difficulty'),qualityPicker=$('quality');
-const DEFAULT_PC_BINDINGS={forward:'KeyW',backward:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',jump:'Space',aim:'KeyQ',pulse:'KeyF',interact:'KeyE',reload:'KeyR',heal:'Digit1',shield:'Digit2',boost:'Digit3'};
-const BIND_TITLES={forward:'Vorwärts',backward:'Rückwärts',left:'Links',right:'Rechts',sprint:'Sprint',jump:'Springen',aim:'Zielen',pulse:'Energieimpuls',interact:'Sammeln',reload:'Nachladen',heal:'Heilung',shield:'Schild',boost:'Tempo'};
+const DEFAULT_PC_BINDINGS={forward:'KeyW',backward:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',slide:'ControlLeft',jump:'Space',aim:'KeyQ',pulse:'KeyF',interact:'KeyE',reload:'KeyR',heal:'Digit1',shield:'Digit2',boost:'Digit3'};
+const BIND_TITLES={forward:'Vorwärts',backward:'Rückwärts',left:'Links',right:'Rechts',sprint:'Sprint',slide:'Rutschen',jump:'Springen',aim:'Zielen',pulse:'Energieimpuls',interact:'Sammeln',reload:'Nachladen',heal:'Heilung',shield:'Schild',boost:'Tempo'};
 let bindingCapture=null,sprintToggle=false;
 function loadPcSettings(){
  try{
@@ -22,13 +22,13 @@ function loadPcSettings(){
 const pcSettings=loadPcSettings();
 function savePcSettings(){try{storage.setItem('legendsPulsePcControlsV1',JSON.stringify(pcSettings));}catch{}}
 function keyName(code){
- const fixed={Space:'Leertaste',ShiftLeft:'Shift',ShiftRight:'Shift',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'};
+ const fixed={Space:'Leertaste',ShiftLeft:'Shift',ShiftRight:'Shift',ControlLeft:'Ctrl',ControlRight:'Ctrl',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'};
  if(fixed[code])return fixed[code];if(code.startsWith('Key'))return code.slice(3);if(code.startsWith('Digit'))return code.slice(5);if(code.startsWith('Numpad'))return 'Num '+code.slice(6);return code;
 }
 function renderPcSettings(){
  $('mouseSensitivity').value=pcSettings.sensitivity;$('mouseSensitivityValue').textContent=pcSettings.sensitivity+'%';$('sprintMode').value=pcSettings.sprintMode;
  document.querySelectorAll('[data-bind]').forEach(button=>{const actionName=button.dataset.bind;button.textContent=bindingCapture===actionName?'Taste drücken…':keyName(pcSettings.bindings[actionName]);button.classList.toggle('waiting',bindingCapture===actionName);});
- const b=pcSettings.bindings;$('keyboard-help').textContent=`${keyName(b.forward)} ${keyName(b.left)} ${keyName(b.backward)} ${keyName(b.right)} · ${keyName(b.sprint)} Sprint · ${keyName(b.aim)}/Rechtsklick Zielen · Maus links/${keyName(b.pulse)} Impuls · ${keyName(b.jump)} Springen · ${keyName(b.reload)} Nachladen · ${keyName(b.interact)} Sammeln`;
+ const b=pcSettings.bindings;$('keyboard-help').textContent=`${keyName(b.forward)} ${keyName(b.left)} ${keyName(b.backward)} ${keyName(b.right)} · ${keyName(b.sprint)} Sprint · ${keyName(b.slide)} Slide · ${keyName(b.aim)}/Rechtsklick Zielen · Maus links/${keyName(b.pulse)} Impuls · ${keyName(b.jump)} Springen · ${keyName(b.reload)} Nachladen · ${keyName(b.interact)} Sammeln`;
  for(const [kind,label] of [['heal','Heilung'],['shield','Schild'],['boost','Tempo']])document.querySelector('[data-item="'+kind+'"] small').textContent=keyName(b[kind])+' · '+label;
  $('reload').textContent='Nachladen · '+keyName(b.reload);
 }
@@ -63,7 +63,7 @@ $('touchReset').onclick=()=>{for(const [key,[def]] of Object.entries(touchSettin
 updateTouchSettings(false);renderPcSettings();
 function showToast(msg,duration=1.4){$('toast').textContent=msg;toastTime=duration;}
 function selectedQuality(){return qualityPicker.value==='auto'?(matchMedia('(pointer:coarse)').matches||(navigator.hardwareConcurrency||4)<6?'low':'medium'):qualityPicker.value;}
-function clearInput(){bindingCapture=null;renderPcSettings();keys.clear();joyId=null;joystick={x:0,z:0};$('joyKnob').style.transform='';lookId=null;lookPoint=null;lookDrag=false;actionHold=false;sprintHold=false;sprintToggle=false;mouseAim=false;padAim=false;aim=false;$('aim').setAttribute('aria-pressed','false');for(const k in edges)edges[k]=k==='use'?null:false;padPrev=[];}
+function clearInput(){bindingCapture=null;renderPcSettings();keys.clear();joyId=null;joystick={x:0,z:0};$('joyKnob').style.transform='';lookId=null;lookPoint=null;lookDrag=false;actionHold=false;sprintHold=false;slideHold=false;sprintToggle=false;mouseAim=false;padAim=false;aim=false;$('aim').setAttribute('aria-pressed','false');for(const k in edges)edges[k]=k==='use'?null:false;padPrev=[];}
 function start(){
  $('error').hidden=true;
  try{quality=selectedQuality();if(!view)view=new ArenaView(canvas,quality);else view.setQuality(quality);}
@@ -90,7 +90,7 @@ $('action').addEventListener('pointerdown',pressAction);for(const type of ['poin
 $('action').addEventListener('click',e=>{if(e.detail===0&&performance.now()-lastActionPointer>400){action();setTimeout(stopAction,60);}});
 $('jump').onclick=()=>{edges.jump=true;};$('interact').onclick=()=>{edges.interact=true;};$('reload').onclick=()=>{edges.recharge=true;};$('reload-touch').onclick=()=>{edges.recharge=true;};
 $('aim').onclick=()=>{aim=!aim;$('aim').setAttribute('aria-pressed',String(aim));};
-$('sprint').addEventListener('pointerdown',e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);sprintHold=true;});for(const type of ['pointerup','pointercancel','lostpointercapture'])$('sprint').addEventListener(type,()=>sprintHold=false);
+$('sprint').addEventListener('pointerdown',e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);sprintHold=true;});for(const type of ['pointerup','pointercancel','lostpointercapture'])$('sprint').addEventListener(type,()=>sprintHold=false);\n$('slide').addEventListener('pointerdown',e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);slideHold=true;});for(const type of ['pointerup','pointercancel','lostpointercapture'])$('slide').addEventListener(type,()=>slideHold=false);
 for(const b of document.querySelectorAll('[data-item]'))b.onclick=()=>edges.use=b.dataset.item;
 const joy=$('joystick');
 function moveJoy(e){const r=joy.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.35),z=(e.clientY-r.top-r.height/2)/(r.height*.35),n=Math.max(1,Math.hypot(x,z));joystick={x:x/n,z:-z/n};$('joyKnob').style.transform='translate('+x/n*r.width*.25+'px,'+z/n*r.height*.25+'px)';}
@@ -135,12 +135,12 @@ function controller(dt){
  const pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected);if(!pad){padPrev=[];return {x:0,z:0,sprint:false,pulse:false};}
  const axis=i=>Math.abs(pad.axes[i]||0)>.15?pad.axes[i]:0,buttons=pad.buttons.map(b=>b.pressed),tap=i=>buttons[i]&&!padPrev[i];yaw-=axis(2)*dt*2.7;pitch=clamp(pitch-axis(3)*dt*1.5,-.31,.28);
  if(tap(0))edges.jump=true;if(tap(2))edges.interact=true;if(tap(1))edges.recharge=true;if(tap(3))aim=!aim;if(tap(9))pause(!paused);padPrev=buttons;
- return {x:axis(0),z:-axis(1),sprint:buttons[10],pulse:buttons[7],aim:buttons[6]||aim};
+ return {x:axis(0),z:-axis(1),sprint:buttons[10],slide:buttons[5],pulse:buttons[7],aim:buttons[6]||aim};
 }
 function input(dt){
  const p=controller(dt),b=pcSettings.bindings,rx=(keys.has(b.right)?1:0)-(keys.has(b.left)?1:0)+joystick.x+p.x,
  rz=(keys.has(b.forward)?1:0)-(keys.has(b.backward)?1:0)+joystick.z+p.z;
- const sin=Math.sin(yaw),cos=Math.cos(yaw),fire=view?.getAimAngles?.(match.player)||{yaw,pitch},aiming=aim||mouseAim||padAim||p.aim,state={x:sin*rz-cos*rx,z:cos*rz+sin*rx,yaw,pitch,fireYaw:fire.yaw,firePitch:fire.pitch,aim:aiming,sprint:sprintHold||(pcSettings.sprintMode==='toggle'?sprintToggle:keys.has(b.sprint))||p.sprint,jump:edges.jump,interact:edges.interact,recharge:edges.recharge,use:edges.use,pulse:actionHold||keys.has(b.pulse)||p.pulse||edges.pulse};
+ const sin=Math.sin(yaw),cos=Math.cos(yaw),fire=view?.getAimAngles?.(match.player)||{yaw,pitch},aiming=aim||mouseAim||padAim||p.aim,state={x:sin*rz-cos*rx,z:cos*rz+sin*rx,yaw,pitch,fireYaw:fire.yaw,firePitch:fire.pitch,aim:aiming,sprint:sprintHold||(pcSettings.sprintMode==='toggle'?sprintToggle:keys.has(b.sprint))||p.sprint,slide:slideHold||keys.has(b.slide)||p.slide,jump:edges.jump,interact:edges.interact,recharge:edges.recharge,use:edges.use,pulse:actionHold||keys.has(b.pulse)||p.pulse||edges.pulse};
  for(const k in edges)edges[k]=k==='use'?null:false;padAim=!!p.aim;return state;
 }
 const mapCanvas=$('minimap'),ctx=mapCanvas.getContext('2d');
@@ -160,7 +160,7 @@ function updateHud(){
  if(!match)return;const a=match.player,b=match.cpu,secs=Math.max(0,Math.ceil(180-match.elapsed));
  $('time').textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');$('hp').style.width=clamp(a.hp,0,100)+'%';$('shield').style.width=a.shield*2+'%';$('cpuHp').style.width=clamp(b.hp,0,100)+'%';$('cpuShield').style.width=b.shield*2+'%';
  $('heroVitals').textContent=Math.ceil(a.hp)+' HP'+(a.shield?' · '+Math.ceil(a.shield)+' Schild':'');$('cpuVitals').textContent=Math.ceil(b.hp)+' HP'+(b.shield?' · '+Math.ceil(b.shield)+' Schild':'');
- $('stamina').style.width=clamp(a.stamina,0,100)+'%';$('staminaLabel').textContent=(a.sprinting?'SPRINT':'AUSDAUER')+' · '+Math.round(a.stamina)+'%';
+ $('stamina').style.width=clamp(a.stamina,0,100)+'%';$('staminaLabel').textContent=(a.sprinting?'SPRINT':a.sliding?'SLIDE':'AUSDAUER')+' · '+Math.round(a.stamina)+'%';game.dataset.movementState=a.moveState;game.dataset.playerSliding=String(!!a.sliding);game.dataset.playerSpeed=Math.hypot(a.vx,a.vz).toFixed(2);
  $('zoneStatus').textContent=Math.hypot(a.x,a.z)>match.zone?'AUSSERHALB DER ZONE':match.elapsed<35?'ZONE STABIL':match.elapsed<165?'ZONE SCHRUMPFT':'FINALE ZONE';
  $('energyCount').textContent=a.charging>0?'…':a.charge+'/6';$('reload').disabled=a.charge===6||a.charging>0;$('reload-touch').disabled=a.charge===6||a.charging>0;$('reload').textContent=a.charging>0?'Lädt …':'Nachladen · '+keyName(pcSettings.bindings.reload);
  [...$('battery').children].forEach((e,i)=>e.classList.toggle('empty',i>=a.charge));
