@@ -147,6 +147,9 @@ function input(dt){
  for(const k in edges)edges[k]=k==='use'?null:false;padAim=!!p.aim;return state;
 }
 let waypoint=null;
+const mapWrap=$('map-wrap'),mapToggle=$('map-toggle');
+function toggleFullMap(force){const open=force??!mapWrap.classList.contains('expanded');mapWrap.classList.toggle('expanded',open);mapToggle.setAttribute('aria-pressed',String(open));mapToggle.setAttribute('aria-label',open?'Inselkarte schliessen':'Inselkarte öffnen');}
+mapToggle.addEventListener('click',()=>toggleFullMap());
 const mapCanvas=$('minimap'),ctx=mapCanvas.getContext('2d');
 function minimap(s){
  const w=mapCanvas.width,scale=w/(LIMIT*2),p=(x,z)=>({x:(x+LIMIT)*scale,y:(z+LIMIT)*scale});
