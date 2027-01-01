@@ -54,6 +54,13 @@ function token(g,p){
  else if(p.kind==='shield')box(item,white,0,0,.25,.26,.26,.05);
  return item;
 }
+function createDoor(parent,door){
+ const hinge=group(parent,door.x-door.w/2,door.base,door.z);hinge.userData.dynamic=true;
+ const panel=mat(0x805a3f,.78,0,0,'wood'),trim=mat(0x344c58,.6,.2),handle=mat(0xe4c17c,.38,.55);
+ box(hinge,panel,door.w/2,door.h/2,0,door.w,door.h,.13);box(hinge,trim,door.w/2,door.h-.12,0,door.w,.16,.16);
+ ell(hinge,handle,door.w-.20,door.h*.48,.10,.07,.07,.07);
+ return hinge;
+}
 function crate(parent,c){
  const g=group(parent,c.x,0,c.z);g.userData.dynamic=true;
  box(g,dark,0,.36,0,1.25,.72,1.04);box(g,mat(0x497d98,.68,.24),0,.38,.53,1.20,.64,.11);
@@ -110,7 +117,7 @@ function animateRig(m,a,dt,now){
   this.sun.shadow.camera.left=-32;this.sun.shadow.camera.right=32;this.sun.shadow.camera.top=32;this.sun.shadow.camera.bottom=-32;this.sun.shadow.camera.far=85;this.sun.shadow.normalBias=.045;
   this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.setQuality(quality);
   this.world=group(this.scene);this.actors=group(this.scene);this.fx=group(this.scene);
-  this.shadows=[contactShadow(this.actors),contactShadow(this.actors)];this.crowns=[];this.roofs=[];this.tokens=new Map();this.crates=new Map();this.pulses=[];this.flashes=[];this.lastSize='';this.worldReady=false;
+  this.shadows=[contactShadow(this.actors),contactShadow(this.actors)];this.crowns=[];this.roofs=[];this.tokens=new Map();this.crates=new Map();this.doors=new Map();this.pulses=[];this.flashes=[];this.lastSize='';this.worldReady=false;
   this.enemyRing=ring(this.actors,glow(0xffa66f,.72),0,.08,0,1.05,.035);this.enemyRing.rotation.x=-Math.PI/2;this.enemyRing.visible=false;
   for(let i=0;i<24;i++){const p=group(this.fx);ell(p,glow(0x9effed,.95),0,0,0,.14,.14,.14);mesh(p,geo('pulse-streak',()=>new T.CylinderGeometry(.035,.055,1.05,8)),glow(0x77fff0,.85),0,0,-.48);p.visible=false;this.pulses.push(p);}
   for(let i=0;i<12;i++){const g=ring(this.fx,glow(0xffd280,.8),0,0,0,.4,.05);g.visible=false;this.flashes.push({g,age:1});}
@@ -160,9 +167,9 @@ function animateRig(m,a,dt,now){
   staticBatch(g);this.worldReady=true;
  }
  load(s){
-  for(const m of this.models||[]){m.root.removeFromParent();m.aura?.material.dispose();}for(const o of this.tokens.values())o.removeFromParent();for(const o of this.crates.values())o.g.removeFromParent();this.tokens.clear();this.crates.clear();
+  for(const m of this.models||[]){m.root.removeFromParent();m.aura?.material.dispose();}for(const o of this.tokens.values())o.removeFromParent();for(const o of this.crates.values())o.g.removeFromParent();for(const o of this.doors.values())o.removeFromParent();this.tokens.clear();this.crates.clear();this.doors.clear();
   this.models=[s.player,s.cpu].map(a=>{const m=createCharacter(a.kind);m.emitter=makeEmitter(m);m.root.rotation.y=a.yaw;m.root.visible=true;this.actors.add(m.root);return m;});
-  for(const p of s.pickups)this.tokens.set(p.id,token(this.actors,p));for(const c of s.crates)this.crates.set(c.id,crate(this.actors,c));
+  for(const p of s.pickups)this.tokens.set(p.id,token(this.actors,p));for(const c of s.crates)this.crates.set(c.id,crate(this.actors,c));for(const d of s.doors||[])this.doors.set(d.id,createDoor(this.world,d));
   this.enemyRing.visible=false;this.camera.position.set(s.player.x-Math.sin(s.player.yaw)*6.8,3.8,s.player.z-Math.cos(s.player.yaw)*6.8);this.camLook.set(s.player.x+Math.sin(s.player.yaw)*20,s.player.y+1.35,s.player.z+Math.cos(s.player.yaw)*20);this.camera.lookAt(this.camLook);this.camera.updateMatrixWorld(true);this.smoothYaw=s.player.yaw;
  }
  getAimAngles(actor){const dx=this.camLook.x-this.camera.position.x,dy=this.camLook.y-this.camera.position.y,dz=this.camLook.z-this.camera.position.z,len=Math.hypot(dx,dy,dz)||1,reach=30,tx=this.camera.position.x+dx/len*reach,ty=this.camera.position.y+dy/len*reach,tz=this.camera.position.z+dz/len*reach,mx=actor.x+Math.sin(actor.yaw)*.72,my=actor.y+1.38,mz=actor.z+Math.cos(actor.yaw)*.72,ax=tx-mx,ay=ty-my,az=tz-mz,h=Math.hypot(ax,az)||1;return {yaw:Math.atan2(ax,az),pitch:Math.atan2(ay,h)};}
@@ -174,6 +181,7 @@ function animateRig(m,a,dt,now){
   this.models.forEach((m,i)=>{const a=i?s.cpu:s.player;animateRig(m,a,dt,now);const sh=this.shadows[i],floor=surfaceHeight(s,a.x,a.z,a.y+.01),height=Math.max(0,a.y-floor);sh.position.set(a.x,floor+.036,a.z);sh.scale.set(1.65+height*.24,1.25+height*.18,1);sh.material.opacity=(this.quality==='high'?.55:.95)*Math.max(.2,1-height*.3);});
   for(const p of s.pickups){const g=this.tokens.get(p.id);g.visible=p.active;g.rotation.y=now*1.7;g.position.y=.58+Math.sin(now*2+p.x)*.10;}
   for(const c of s.crates){const o=this.crates.get(c.id);o.lid.rotation.x+=(-Number(c.open)*1.65-o.lid.rotation.x)*damping(dt,12);}
+  for(const d of s.doors||[]){const hinge=this.doors.get(d.id);if(hinge)hinge.rotation.y+=(Number(d.open)*-1.32-hinge.rotation.y)*damping(dt,10);}
   this.pulses.forEach((o,i)=>{const p=s.pulses[i];o.visible=!!p;if(p){o.position.set(p.x,p.y,p.z);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(p.vx,p.vy,p.vz).normalize());}});
   for(const f of this.flashes){f.age+=dt;f.g.visible=f.age<.40;if(f.g.visible){f.g.scale.setScalar(.35+f.age*4);f.g.material.opacity=(1-f.age/.4)*.7;}}
   const actor=s.player;this.slideDust.forEach((d,i)=>{if(!actor.sliding){d.visible=false;return;}const p=(now*2.4+i/10)%1,side=(i%2?1:-1)*(.16+p*.34),back=.35+p*1.2;d.visible=true;d.position.set(actor.x-actor.slideDirX*back-actor.slideDirZ*side,surfaceHeight(s,actor.x,actor.z,actor.y+.1)+.06+p*.42,actor.z-actor.slideDirZ*back+actor.slideDirX*side);d.scale.setScalar(.55+p*1.35);d.material.opacity=(1-p)*.22;});
