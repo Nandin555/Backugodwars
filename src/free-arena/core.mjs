@@ -34,9 +34,9 @@ export const PICKUP_PLAN=[
 ];
 export const CRATE_PLAN=[[-20,-19],[21,-20],[-20,9],[18,9],[0,24],[2,-18]];
 export const DOOR_PLAN=[
- {id:'west-market-door',x:-10,z:-16.72,w:1.4,d:.16,h:2.5},
- {id:'east-market-door',x:10,z:-16.72,w:1.4,d:.16,h:2.5},
- {id:'farm-shed-door',x:-2,z:24.92,w:1.4,d:.16,h:2.5}
+ {id:'west-market-door',x:-10,z:-16.72,w:1.4,d:.16,h:2.5,base:0},
+ {id:'east-market-door',x:10,z:-16.72,w:1.4,d:.16,h:2.5,base:0},
+ {id:'farm-shed-door',x:-2,z:24.92,w:1.4,d:.16,h:2.5,base:0}
 ];
 export function adaptSkill(history=[]){
  const recent=history.slice(-6);if(!recent.length)return .43;
