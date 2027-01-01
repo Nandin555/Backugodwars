@@ -15,6 +15,11 @@ export const ISLAND_COLLIDERS=[
   rectangle(17,-20,1.8,1.8,3.2),
   // Farm shed
   rectangle(-2,23,5,4,2.5),
+  // Central-quarter shops: three solid walls and a wide, walkable front entrance.
+  rectangle(-12.48,-19, .24,4.8,3.3),rectangle(-7.52,-19,.24,4.8,3.3),rectangle(-10,-21.28,5.2,.24,3.3),
+  rectangle(-11.82,-16.72,1.56,.24,3.3),rectangle(-8.18,-16.72,1.56,.24,3.3),
+  rectangle(7.52,-19,.24,4.8,3.3),rectangle(12.48,-19,.24,4.8,3.3),rectangle(10,-21.28,5.2,.24,3.3),
+  rectangle(8.18,-16.72,1.56,.24,3.3),rectangle(11.82,-16.72,1.56,.24,3.3),
   // Central-quarter block buildings
   rectangle(-3,-19,4.2,3.6,3.2),
   rectangle(4,-19,4.2,3.6,3.2),
