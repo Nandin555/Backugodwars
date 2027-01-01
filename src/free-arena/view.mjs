@@ -4,6 +4,7 @@ import {createCharacter,CHARACTERS} from '../three-d/characters.mjs';
 import {damping,shortestAngle,motionStyle} from '../three-d/motion.mjs';
 import {LIMIT,HOUSES,TREES,STATIC_COLLIDERS,WALKWAY,HILL,physicalWalls,contains,surfaceHeight,lineOfSight,clamp} from './core.mjs';
 import {buildIslandWorld} from './island-world.mjs';
+import {addTerrain} from './island-terrain.mjs';
 const color={heal:0xff727c,shield:0x6cb3ff,material:0xffce70,charge:0xa5ffca,boost:0xc89cff};
 const dark=mat(0x233542,.72,.18),grass=mat(0x75a77a,.94,0,0,'fabric'),stone=mat(0xacc3bf,.92,0,0,'stone'),road=mat(0x626f82,.9,0,0,'stone'),wood=mat(0x9d6b48,.88,0,0,'wood'),white=mat(0xeaf2dc,.8),glass=mat(0x72c6db,.3,.20,.09);
 const beam=mat(0x4d6170,.64,.26),cyan=mat(0x6df5ef,.32,.2,.7);
@@ -120,7 +121,7 @@ function animateRig(m,a,dt,now){
  setQuality(q){this.quality=q;this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,q==='high'?1.5:q==='medium'?1:.75));this.renderer.shadowMap.enabled=q!=='low';this.sun.castShadow=q!=='low';const map=q==='high'?1536:q==='medium'?768:512;this.sun.shadow.mapSize.set(map,map);this.lastSize='';}
  makeMap(){
   const g=this.world,R=seeded(67);
-  box(g,grass,0,-.22,0,65,.4,65);box(g,road,0,.003,-7,59,.035,4.9);box(g,road,-5,.002,0,4.8,.035,58);
+  addTerrain(g,grass);box(g,road,0,.003,-7,59,.035,4.9);box(g,road,-5,.002,0,4.8,.035,58);
   // Distinct blocks: a park, a sports court, homes and elevated pedestrian bridge.
   box(g,stone,-17,.018,-7,13,.045,2.2);box(g,stone,17,.018,-7,13,.045,2.2);
   box(g,mat(0x498c92,.86),17,.025,16,17,.05,17);
