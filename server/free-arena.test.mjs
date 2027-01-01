@@ -36,7 +36,7 @@ test('loot, crates and inventory are consumed once; healing, shielding and boost
  const s=make(),a=s.player,p=s.pickups.find(p=>p.kind==='heal');a.x=p.x;a.z=p.z;assert.equal(interact(s,a),true);assert.equal(p.active,false);assert.equal(a.inventory.heal,1);
  a.hp=50;assert.ok(useItem(s,a,'heal'));assert.equal(a.hp,78);assert.equal(a.inventory.heal,0);assert.equal(useItem(s,a,'heal'),false);
  a.inventory.shield=1;assert.ok(useItem(s,a,'shield'));assert.equal(a.shield,25);a.inventory.boost=1;assert.ok(useItem(s,a,'boost'));assert.ok(a.boost>0);
- const c=s.crates[0];a.x=c.x;a.z=c.z;assert.ok(interact(s,a));assert.ok(c.open);assert.equal(interact(s,a),false);
+ const c=s.crates[0];a.x=c.x;a.z=c.z;assert.ok(interact(s,a));assert.ok(c.open);assert.equal(a.inventory.material,undefined);assert.equal(interact(s,a),false);assert.ok(s.pickups.every(p=>p.kind!=='material'));
 });
 test('energy blaster requires player input and consumes one charge',()=>{
  const s=make(),a=s.player;run(s,60,{});assert.equal(a.pulses,0);assert.equal(a.charge,6);step(s,{pulse:true,fireYaw:Math.PI/2,firePitch:0});assert.equal(a.pulses,1);assert.equal(a.charge,5);

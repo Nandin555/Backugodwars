@@ -93,7 +93,7 @@ function applyPickup(s,a,kind){
 }
 export function interact(s,a){
  const c=s.crates.find(c=>!c.open&&dist(a,c)<2.4);
- if(c){c.open=true;applyPickup(s,a,c.kind);applyPickup(s,a,'material');emit(s,'crate',a,{crateId:c.id});return true;}
+ if(c){c.open=true;applyPickup(s,a,c.kind);emit(s,'crate',a,{crateId:c.id});return true;}
  const p=s.pickups.find(p=>p.active&&dist(a,p)<1.9);
  if(p){p.active=false;applyPickup(s,a,p.kind);return true;}return false;
 }
