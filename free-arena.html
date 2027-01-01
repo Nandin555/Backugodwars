@@ -16,8 +16,25 @@
    <div class="skill"><span id="skillLabel">CPU passt sich deinen Runden an</span><div class="skill-track"><i id="skillFill"></i></div></div>
    <label>Grafikqualität<select id="quality"><option value="auto">Automatisch</option><option value="low">Niedrig</option><option value="medium">Mittel</option><option value="high">Hoch</option></select></label>
    <details class="touch-settings"><summary>Touch-Steuerung anpassen</summary><label>Tastengrösse <input id="touchSize" type="range" min="90" max="120" value="100"></label><label>Deckkraft <input id="touchOpacity" type="range" min="45" max="100" value="100"></label><label>Abstand vom Rand <input id="touchInset" type="range" min="0" max="24" value="0"></label><button id="touchReset" type="button" class="secondary">Zurücksetzen</button></details>
+   <details class="pc-settings" id="pc-settings"><summary>PC-Steuerung anpassen</summary>
+    <div class="pc-settings-body">
+     <label>Mausempfindlichkeit <span id="mouseSensitivityValue">100%</span><input id="mouseSensitivity" type="range" min="50" max="200" value="100"></label>
+     <label>Sprintmodus <select id="sprintMode"><option value="hold">Halten</option><option value="toggle">Ein-/Ausschalten</option></select></label>
+     <div class="keybinds" aria-label="Tastenbelegung">
+      <label>Vorwärts <button type="button" data-bind="forward">W</button></label><label>Rückwärts <button type="button" data-bind="backward">S</button></label>
+      <label>Links <button type="button" data-bind="left">A</button></label><label>Rechts <button type="button" data-bind="right">D</button></label>
+      <label>Sprint <button type="button" data-bind="sprint">Shift</button></label><label>Springen <button type="button" data-bind="jump">Leertaste</button></label>
+      <label>Zielen <button type="button" data-bind="aim">Q</button></label><label>Energieimpuls <button type="button" data-bind="pulse">F</button></label>
+      <label>Sammeln <button type="button" data-bind="interact">E</button></label><label>Nachladen <button type="button" data-bind="reload">R</button></label>
+      <label>Heilung <button type="button" data-bind="heal">1</button></label><label>Schild <button type="button" data-bind="shield">2</button></label>
+      <label>Tempo <button type="button" data-bind="boost">3</button></label>
+     </div>
+     <p id="pcSettingsHint" aria-live="polite">Taste anklicken und anschliessend die gewünschte Taste drücken. Doppelte Belegungen werden getauscht.</p>
+     <button id="pcReset" type="button" class="secondary">PC-Steuerung zurücksetzen</button>
+    </div>
+   </details>
    <button id="start" class="primary">ARENA STARTEN <span>→</span></button>
-   <p class="hint">PC: WASD + Maus · Touch: Joystick + Kamerafläche · Controller unterstützt</p>
+   <p class="hint">PC: Tasten frei belegbar + Maus · Touch: Joystick + Kamerafläche · Controller unterstützt</p>
    <p id="error" class="error" hidden role="alert"></p>
   </div>
  </section>
@@ -26,7 +43,7 @@
 <section id="game" hidden aria-label="Pulse Arena">
  <canvas id="world" aria-label="3D-Spielwelt"></canvas>
  <div id="hud">
-  <div class="fighter local"><span id="heroName">BACKU</span><div class="health"><i id="hp"></i></div><div class="shield"><i id="shield"></i></div><small id="heroVitals">100 HP</small></div>
+  <div class="fighter local"><span id="heroName">BACKU</span><div class="health"><i id="hp"></i></div><div class="shield"><i id="shield"></i></div><div class="stamina-track"><i id="stamina"></i></div><small id="staminaLabel">AUSDAUER · 100%</small><small id="heroVitals">100 HP</small></div>
   <div class="clock"><span id="time">3:00</span><small id="zoneStatus">ZONE STABIL</small></div>
   <div class="fighter rival"><span id="cpuName">CPU</span><div class="health"><i id="cpuHp"></i></div><div class="shield"><i id="cpuShield"></i></div><small id="cpuVitals">100 HP</small></div>
  </div>
