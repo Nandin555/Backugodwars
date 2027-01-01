@@ -27,6 +27,7 @@ async function run(){
   assert.equal(await page.locator('#hero option').count(),14);
   await page.selectOption('#hero','lorenzo');await page.selectOption('#opponent','backu');
   assert.equal(await page.locator('#opponent option[value="lorenzo"]').count(),0);
+  assert.equal(await page.locator('#quality option[value="ultra"]').count(),1);
   await page.selectOption('#quality','low');await page.selectOption('#difficulty','beginner');
   await page.locator('#start').click();
   await page.waitForFunction(()=>document.getElementById('game').dataset.graphics==='low',{},{timeout:45000});
