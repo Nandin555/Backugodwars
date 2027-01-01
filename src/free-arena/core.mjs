@@ -50,7 +50,7 @@ export function makeMatch({hero='backu',opponent,difficulty='adaptive',history=[
  return {id,random,elapsed:0,finished:false,result:null,skill:difficulty==='adaptive'?adaptSkill(history):(DIFFICULTIES[difficulty]??.43),difficulty,
   player:make(player,-10,0,Math.PI/2),cpu:make(other,10,0,-Math.PI/2),pickups:PICKUP_PLAN.map(([x,z,kind],i)=>({id:'p'+i,x,z,kind,active:true})),
   crates:CRATE_PLAN.map(([x,z],i)=>({id:'c'+i,x,z,kind:randKind(random),open:false})),pulses:[],events:[],zone:28,
-  ai:{goal:null,path:[],nextThink:0,action:0,lastSeen:null,patrol:0},serial:0};
+  ai:{goal:null,path:[],nextThink:0,action:0,lastSeen:null,patrol:0,stuckTime:0,lastX:10,lastZ:0},serial:0};
 }
 export function zoneRadius(time){
  const phases=[[0,29],[35,29],[65,22],[95,16],[130,11],[165,5],[180,5]];
@@ -279,10 +279,15 @@ export function lineOfSight(s,a,b){const n=Math.ceil(dist(a,b)/.45);for(let i=1;
 function aiInput(s,dt){
  const a=s.cpu,p=s.player,ai=s.ai,d=dist(a,p),see=d<26&&lineOfSight(s,a,p);ai.nextThink-=dt;ai.action-=dt;
  if(see)ai.lastSeen={x:p.x,z:p.z,until:s.elapsed+4};
+ const moved=Math.hypot(a.x-ai.lastX,a.z-ai.lastZ);ai.lastX=a.x;ai.lastZ=a.z;
+ if(!see&&dist(a,ai.goal||p)>2&&Math.hypot(a.vx,a.vz)<.28&&moved<.035)ai.stuckTime+=dt;else ai.stuckTime=0;
+ if(ai.stuckTime>1.15){ai.stuckTime=0;ai.nextThink=0;ai.lastSeen=null;ai.patrol++;}
  if(ai.nextThink<=0){
   ai.nextThink=.25+(1-s.skill)*.55;
   const loot=[...s.pickups.filter(v=>v.active),...s.crates.filter(v=>!v.open)].filter(v=>Math.hypot(v.x,v.z)<s.zone-1).sort((x,y)=>dist(a,x)-dist(a,y));
-  const patrol=[{x:0,z:8},{x:12,z:-6},{x:-8,z:-7},{x:-10,z:12}];if(dist(a,patrol[ai.patrol])<2)ai.patrol=(ai.patrol+1)%patrol.length;
+  const patrol=[{x:-20,z:-18},{x:20,z:-18},{x:-22,z:3},{x:23,z:3},{x:-2,z:23},{x:0,z:-2}].filter(v=>Math.hypot(v.x,v.z)<s.zone-3);
+  if(!patrol.length)patrol.push({x:0,z:0});ai.patrol%=patrol.length;
+  if(dist(a,patrol[ai.patrol])<2)ai.patrol=(ai.patrol+1)%patrol.length;
   ai.goal=Math.hypot(a.x,a.z)>s.zone-2?{x:0,z:0}:see?{x:p.x,z:p.z}:ai.lastSeen?.until>s.elapsed?ai.lastSeen:loot.length&&dist(a,loot[0])<13?loot[0]:patrol[ai.patrol];
   ai.path=route(s,a,ai.goal);
  }
