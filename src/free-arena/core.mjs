@@ -13,6 +13,10 @@ export const STATIC_COLLIDERS=[
   rectangle(x-(w+2.6)/4,z+d/2,(w-2.6)/2,.35),rectangle(x+(w+2.6)/4,z+d/2,(w-2.6)/2,.35)
  ];}),
  ...TREES.map(([x,z])=>rectangle(x,z,.85,.85,4)),
+ // The sports court has solid rails and one clearly open entrance on its west side.
+ rectangle(17,7.7,16,.24,1.4),rectangle(17,24.3,16,.24,1.4),
+ rectangle(8.7,10.1,.24,4.8,1.4),rectangle(8.7,21.9,.24,4.8,1.4),
+ rectangle(25.3,16,.24,16.6,1.4),
  rectangle(7,-3,1.4,1.4,3),rectangle(7,3,1.4,1.4,3),
  rectangle(-3,-8,3,1,1),rectangle(11,13,3,1,1),rectangle(-11,24,3,1,1)
 ];
@@ -38,7 +42,7 @@ const randKind=(r)=>['heal','shield','charge','boost'][Math.floor(r()*4)];
 export function makeMatch({hero='backu',opponent,difficulty='adaptive',history=[],seed=Date.now(),id=String(seed)}={}){
  const random=rng(seed),player=HEROES.includes(hero)?hero:'backu',choices=HEROES.filter(x=>x!==player);
  const other=choices.includes(opponent)?opponent:choices[Math.floor(random()*choices.length)];
- const make=(kind,x,z,yaw)=>({kind,x,z,y:0,vy:0,yaw,vx:0,vz:0,hp:100,shield:0,charge:6,charging:0,inventory:{heal:0,shield:0,boost:0},boost:0,cool:0,flash:0,tags:0,pulses:0,collected:0,itemsUsed:0,grounded:true,walk:0,stepDistance:0,lastPulse:0,aiming:false,sprinting:false,defeated:false});
+ const make=(kind,x,z,yaw)=>({kind,x,z,y:0,vy:0,yaw,vx:0,vz:0,hp:100,shield:0,charge:6,charging:0,inventory:{heal:0,shield:0,boost:0},boost:0,stamina:100,sprintRegenDelay:0,cool:0,flash:0,tags:0,pulses:0,collected:0,itemsUsed:0,grounded:true,walk:0,stepDistance:0,lastPulse:0,aiming:false,sprinting:false,defeated:false});
  return {id,random,elapsed:0,finished:false,result:null,skill:difficulty==='adaptive'?adaptSkill(history):(DIFFICULTIES[difficulty]??.43),difficulty,
   player:make(player,-10,0,Math.PI/2),cpu:make(other,10,0,-Math.PI/2),pickups:PICKUP_PLAN.map(([x,z,kind],i)=>({id:'p'+i,x,z,kind,active:true})),
   crates:CRATE_PLAN.map(([x,z],i)=>({id:'c'+i,x,z,kind:randKind(random),open:false})),pulses:[],events:[],zone:28,
@@ -72,7 +76,9 @@ export function blocked(s,x,z,y=0,r=.36){
  return physicalWalls(s).some(o=>contains(o,x,z,r)&&y<o.base+o.h-.06&&y+1.4>o.base);
 }
 function move(s,a,input,dt){
- const speed=(input.sprint?8.0:4.8)*(a.boost>0?1.22:1),size=Math.hypot(input.x||0,input.z||0),scale=size>1?1/size:1;
+ const size=Math.hypot(input.x||0,input.z||0),scale=size>1?1/size:1;
+ const wantsSprint=!!input.sprint&&size>.08&&a.grounded&&a.stamina>0;
+ const speed=(wantsSprint?7.6:4.6)*(a.boost>0?1.20:1);
  const dx=(input.x||0)*scale*speed,dz=(input.z||0)*scale*speed,t=1-Math.exp(-dt*17);
  a.vx+=(dx-a.vx)*t;a.vz+=(dz-a.vz)*t;
  if(input.aim&&Number.isFinite(input.yaw))a.yaw=input.yaw;else if(size>.05)a.yaw=angle({x:dx,z:dz});
@@ -83,6 +89,9 @@ function move(s,a,input,dt){
  if(a.grounded&&input.jump){a.vy=7;a.grounded=false;emit(s,'jump',a);}
  a.vy-=18*dt;a.y+=a.vy*dt;
  if(a.y<=floor){if(!a.grounded)emit(s,'land',a);a.y=floor;a.vy=0;a.grounded=true;}else a.grounded=false;
+ a.sprinting=wantsSprint&&Math.hypot(a.vx,a.vz)>1.2;
+ if(a.sprinting){a.stamina=Math.max(0,a.stamina-27*dt);a.sprintRegenDelay=.85;}
+ else{a.sprintRegenDelay=Math.max(0,a.sprintRegenDelay-dt);if(a.sprintRegenDelay<=0)a.stamina=Math.min(100,a.stamina+22*dt);}
  const walked=Math.hypot(a.vx,a.vz)*dt;a.walk+=walked;
  if(a.grounded&&walked>.008){a.stepDistance+=walked;if(a.stepDistance>=.88){a.stepDistance%=.88;const surface=HOUSES.some(h=>contains(h,a.x,a.z))?'gym':Math.abs(a.x+5)<2.4||Math.abs(a.z+7)<2.5?'school':a.x>8.5&&a.z>7.5&&a.z<24.5?'stadium':'forest';emit(s,'step',a,{surface});}}else if(!a.grounded)a.stepDistance=0;
 }
@@ -131,9 +140,16 @@ function stepPulses(s,dt){
 export function route(s,start,goal){
  const size=2,grid=29,idx=(v)=>clamp(Math.round((v+28)/size),0,grid-1),point=(i)=>({x:(i%grid)*size-28,z:Math.floor(i/grid)*size-28});
  const first=idx(start.z)*grid+idx(start.x),last=idx(goal.z)*grid+idx(goal.x),queue=[first],parent=new Int16Array(grid*grid).fill(-1);parent[first]=first;
+ const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]],height=p=>surfaceHeight(s,p.x,p.z,1e6);
  let end=first,best=dist(point(first),goal);
  for(let i=0;i<queue.length;i++){const u=queue[i],p=point(u),dd=dist(p,goal);if(dd<best){best=dd;end=u;}if(u===last){end=u;break;}
-  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=u%grid+dx,z=Math.floor(u/grid)+dz;if(x<0||z<0||x>=grid||z>=grid)continue;const j=z*grid+x,n=point(j);if(parent[j]>=0||blocked(s,n.x,n.z,0,.44))continue;parent[j]=u;queue.push(j);}
+  for(const [dx,dz] of dirs){
+   const x=u%grid+dx,z=Math.floor(u/grid)+dz;if(x<0||z<0||x>=grid||z>=grid)continue;
+   const j=z*grid+x,n=point(j);if(parent[j]>=0)continue;
+   const h=height(n);if(Math.abs(h-height(p))>.86||blocked(s,n.x,n.z,h,.44))continue;
+   if(dx&&dz){const sideX={x:p.x+dx*size,z:p.z},sideZ={x:p.x,z:p.z+dz*size};if(blocked(s,sideX.x,sideX.z,height(sideX),.44)||blocked(s,sideZ.x,sideZ.z,height(sideZ),.44))continue;}
+   parent[j]=u;queue.push(j);
+  }
  }
  const path=[];for(let i=end;i!==first;i=parent[i])path.unshift(point(i));return path;
 }
@@ -156,10 +172,11 @@ function aiInput(s,dt){
   if(a.hp<70)useItem(s,a,'heal');if(a.shield<25)useItem(s,a,'shield');
   if(a.charge===0)recharge(s,a);interact(s,a);
  }
- return {...point,yaw:inRange?yaw+(1-s.skill)*.22*Math.sin(s.elapsed*2.6):angle(point),sprint:dd>6,pulse:inRange&&s.random()<dt*(1.5+3*s.skill),pitch:0,aim:inRange,jump:false};
+ const goalDistance=dist(a,ai.goal||p);
+ return {...point,yaw:inRange?yaw+(1-s.skill)*.22*Math.sin(s.elapsed*2.6):angle(point),sprint:goalDistance>7&&!inRange,pulse:inRange&&s.random()<dt*(1.5+3*s.skill),pitch:0,aim:inRange,jump:false};
 }
 function tickActor(s,a,input,dt){
- a.cool=Math.max(0,a.cool-dt);a.flash=Math.max(0,a.flash-dt);a.lastPulse=Math.max(0,a.lastPulse-dt);a.boost=Math.max(0,a.boost-dt);a.aiming=!!input.aim;a.sprinting=!!input.sprint;
+ a.cool=Math.max(0,a.cool-dt);a.flash=Math.max(0,a.flash-dt);a.lastPulse=Math.max(0,a.lastPulse-dt);a.boost=Math.max(0,a.boost-dt);a.aiming=!!input.aim;
  if(a.charging>0){a.charging-=dt;if(a.charging<=0){a.charging=0;a.charge=6;emit(s,'ready',a);}}
  move(s,a,input,dt);
  if(input.interact)interact(s,a);if(input.use)useItem(s,a,input.use);if(input.recharge)recharge(s,a);
