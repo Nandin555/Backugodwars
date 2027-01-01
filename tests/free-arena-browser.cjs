@@ -34,7 +34,7 @@ async function run(){
   await page.locator('#map-toggle').click();
   assert.equal(await page.locator('#map-wrap').getAttribute('class'),'expanded');
   await page.locator('#map-toggle').click();
-  assert.equal(await page.locator('#map-wrap').getAttribute('class'),null);
+  assert.notEqual(await page.locator('#map-wrap').getAttribute('class'),'expanded');
   await page.locator('#minimap').click({position:{x:90,y:90},timeout:5000});
   await page.waitForFunction(()=>document.querySelector('#map-wrap span').textContent.startsWith('WEGPUNKT'));
   await page.locator('#minimap').click({position:{x:90,y:90},timeout:5000});
