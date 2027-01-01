@@ -165,7 +165,8 @@ function animateRig(m,a,dt,now){
   this.islandWorld=buildIslandWorld(g);
   this.roofs.push(...(this.islandWorld.roofs||[]));
   this.islandWater=createIslandWater(g);
-  const mobile=matchMedia('(pointer:coarse)').matches||/iPhone|iPod|Android/i.test(navigator.userAgent);\n  this.islandFoliage=createIslandFoliage(g,{count:mobile?520:1320});
+  const mobile=matchMedia('(pointer:coarse)').matches||/iPhone|iPod|Android/i.test(navigator.userAgent);
+  this.islandFoliage=createIslandFoliage(g,{count:mobile?520:1320});
   staticBatch(g);this.worldReady=true;
  }
  load(s){
