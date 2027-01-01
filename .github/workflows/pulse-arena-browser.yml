@@ -1,7 +1,7 @@
 name: Pulse Arena browser smoke
 on:
   push:
-    branches: [pulse-arena-3d-20261231, main, pulse-arena-shooter-overhaul, pulse-arena-controls-movement]
+    branches: [pulse-arena-3d-20261231, main, pulse-arena-shooter-overhaul, pulse-arena-controls-movement, pulse-arena-fortnite-movement]
     paths:
       - 'src/free-arena/**'
       - 'free-arena.*'
