@@ -3,10 +3,11 @@
 import {T} from '../three-d/geometry.mjs';
 
 export const WATER_SURFACE=0.105;
+export const WATER_BOUNDS=Object.freeze({x:27,z:3,rx:3.35,rz:4.05,minX:24.25});
 export function isIslandWater(x,z){
  // A shallow crescent along Azure Shore; the inner edge remains walkable sand.
- const dx=(x-27.0)/3.35,dz=(z-3.0)/4.05;
- return dx*dx+dz*dz<1&&x>24.25;
+ const dx=(x-WATER_BOUNDS.x)/WATER_BOUNDS.rx,dz=(z-WATER_BOUNDS.z)/WATER_BOUNDS.rz;
+ return dx*dx+dz*dz<1&&x>WATER_BOUNDS.minX;
 }
 
 export function createIslandWater(root){
