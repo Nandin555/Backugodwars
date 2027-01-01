@@ -179,7 +179,7 @@ function animateRig(m,a,dt,now){
   const actor=s.player;this.slideDust.forEach((d,i)=>{if(!actor.sliding){d.visible=false;return;}const p=(now*2.4+i/10)%1,side=(i%2?1:-1)*(.16+p*.34),back=.35+p*1.2;d.visible=true;d.position.set(actor.x-actor.slideDirX*back-actor.slideDirZ*side,surfaceHeight(s,actor.x,actor.z,actor.y+.1)+.06+p*.42,actor.z-actor.slideDirZ*back+actor.slideDirX*side);d.scale.setScalar(.55+p*1.35);d.material.opacity=(1-p)*.22;});
   this.zone.scale.set(s.zone,4,s.zone);this.zoneRing.scale.set(s.zone,s.zone,1);
   this.crowns.forEach((c,i)=>c.rotation.z=Math.sin(now*1.6+i)*.035);
-  for(const h of this.roofs){h.roof.visible=!(Math.abs(s.player.x-h.x)<h.w*.65&&Math.abs(s.player.z-h.z)<h.d*.65);}
+  for(const h of this.roofs){if(!h?.roof)continue;h.roof.visible=!(Math.abs(s.player.x-h.x)<h.w*.65&&Math.abs(s.player.z-h.z)<h.d*.65);}
   this.enemyRing.visible=!s.cpu.defeated&&lineOfSight(s,s.player,s.cpu);this.enemyRing.position.set(s.cpu.x,surfaceHeight(s,s.cpu.x,s.cpu.z,s.cpu.y)+.07,s.cpu.z);this.enemyRing.scale.setScalar(1+Math.sin(now*4)*.045);
   const a=s.player,dist=a.swimming?4.65:zoom?4.0:a.sliding?4.55:a.sprinting?5.95:5.25,camHeight=a.swimming?(a.diving?.72:1.85):zoom?2.55:a.sliding?2.35:a.sprinting?3.30:2.95,side=zoom?.48:.72;
   this.target.set(a.x,a.y+(a.swimming?(a.diving?.55:1.0):a.sliding?.98:1.45),a.z);this.smoothYaw+=shortestAngle(this.smoothYaw,yaw)*damping(dt,22);
