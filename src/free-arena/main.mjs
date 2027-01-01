@@ -225,7 +225,7 @@ function events(){
   else if(e.type==='jump'||e.type==='land')audio?.play(e.type,opts);
   else if(e.type==='step'&&(local||Math.hypot(e.actor.x-match.player.x,e.actor.z-match.player.z)<9))audio?.play('step',{...opts,surface:e.surface,volume:local?.28:.12});
   else if(e.type==='zone'){audio?.play('confirm',{volume:.45});showToast(e.phase===165?'FINALE ZONE':'NEUE ZONENPHASE',2.1);}
-  else if(['pickup','crate','item','ready'].includes(e.type)){audio?.play('confirm',opts);if(local&&e.type==='pickup')showToast(({heal:'HEILUNG',shield:'SCHILD',charge:'ENERGIE AUFGELADEN',boost:'TEMPO'})[e.kind]||'GESAMMELT');}
+  else if(['pickup','crate','item','ready','door'].includes(e.type)){audio?.play('confirm',opts);if(local&&e.type==='pickup')showToast(({heal:'HEILUNG',shield:'SCHILD',charge:'ENERGIE AUFGELADEN',boost:'TEMPO'})[e.kind]||'GESAMMELT');}
   else if(e.type==='charge')audio?.play('charge',opts);
  }
 }
