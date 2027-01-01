@@ -95,6 +95,7 @@ function buildMeadow(root){
   box(root,wood,-.9,.72,23.8,1.5,.12,.72);box(root,wood,-1.45,.36,23.8,.12,.72,.12);box(root,wood,-.35,.36,23.8,.12,.72,.12);
   for(let x=-5;x<=1;x+=2)box(root,wood,x,.18,26,.12,.36,.12);
   for(let z=20;z<=26;z+=2)box(root,wood,2,.18,z,.12,.36,.12);
+  return {roof,x:-2,z:23,w:5.8,d:4.8};
 }
 
 function buildShop(root,x,z,wallColor,signColor){
@@ -114,7 +115,7 @@ function buildShop(root,x,z,wallColor,signColor){
  for(const side of [-1,1]){box(g,trim,side*1.82,2.05,2.43,1.18,1.0,.08);box(g,glass,side*1.82,2.05,2.49,1.02,.84,.035);}
  box(g,trim,0,3.03,2.48,2.25,.42,.20);box(g,signColor,0,3.04,2.60,1.65,.18,.05);
  const roof=group(g,0,3.34,0);roof.userData.dynamic=true;box(roof,trim,0,.08,0,5.45,.18,5.05);
- return roof;
+ return {roof,x,z,w:5.2,d:4.8};
 }
 
 function buildTown(root){
@@ -132,6 +133,6 @@ function buildTown(root){
 }
 export function buildIslandWorld(root){
   const g=group(root);g.name='pulse-island-biomes-phase-one';
-  buildSnow(g);buildWorks(g);buildForest(g);buildCoast(g);buildMeadow(g);const roofs=buildTown(g);
+  buildSnow(g);buildWorks(g);buildForest(g);buildCoast(g);const farmRoof=buildMeadow(g);const roofs=[farmRoof,...buildTown(g)];
   return {group:g,regions:ISLAND_REGIONS,pois:ISLAND_POIS,roofs};
 }
