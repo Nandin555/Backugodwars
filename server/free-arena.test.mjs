@@ -37,7 +37,7 @@ test('buildings have solid walls and reachable open interiors',()=>{
 test('arena boundaries, walkable ramps and solid sports-court fencing',()=>{
  const s=make();assert.ok(blocked(s,LIMIT,0));assert.ok(surfaceHeight(s,HILL.x,HILL.z,2)>1.4);assert.equal(surfaceHeight(s,7,0,3),3);assert.equal(surfaceHeight(s,7,0,0),0);
  const a=s.player;a.x=7;a.z=-8.4;a.y=0;run(s,75,{x:0,z:1});assert.ok(a.y>2.7);assert.ok(a.z<-2.5);
- assert.ok(blocked(s,8.7,10));assert.equal(blocked(s,8.7,16),false);assert.ok(blocked(s,25.3,16));
+ assert.ok(blocked(s,8.7,10));assert.equal(blocked(s,8.7,16),false);assert.ok(blocked(s,25.3,16));assert.ok(blocked(s,25.3,16,1.4));
  const path=route(s,{x:0,z:16},{x:17,z:16});assert.ok(path.length);assert.ok(path.some(p=>Math.abs(p.x-8)<2&&Math.abs(p.z-16)<3));
  assert.ok(path.every(p=>!blocked(s,p.x,p.z,surfaceHeight(s,p.x,p.z,1e6),.44)));
 });
