@@ -4,8 +4,8 @@ import {terrainHeight} from './island-terrain.mjs';
 
 function seeded(seed){let s=seed>>>0;return()=>((s=Math.imul(1664525,s)+1013904223>>>0)/4294967296);}
 
-export function createIslandFoliage(root){
- const random=seeded(41827),count=1320;
+export function createIslandFoliage(root,{count=1320}={}){
+ const random=seeded(41827);
  const geometry=new T.PlaneGeometry(.17,.82,1,4);
  geometry.translate(0,.41,0);
  const material=new T.MeshStandardMaterial({color:0xffffff,roughness:.96,vertexColors:true,side:T.DoubleSide});
