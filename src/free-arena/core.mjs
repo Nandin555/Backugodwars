@@ -42,7 +42,7 @@ const randKind=(r)=>['heal','shield','charge','boost'][Math.floor(r()*4)];
 export function makeMatch({hero='backu',opponent,difficulty='adaptive',history=[],seed=Date.now(),id=String(seed)}={}){
  const random=rng(seed),player=HEROES.includes(hero)?hero:'backu',choices=HEROES.filter(x=>x!==player);
  const other=choices.includes(opponent)?opponent:choices[Math.floor(random()*choices.length)];
- const make=(kind,x,z,yaw)=>({kind,x,z,y:0,vy:0,yaw,vx:0,vz:0,hp:100,shield:0,charge:6,charging:0,inventory:{heal:0,shield:0,boost:0},boost:0,stamina:100,sprintRegenDelay:0,cool:0,flash:0,tags:0,pulses:0,collected:0,itemsUsed:0,grounded:true,walk:0,stepDistance:0,lastPulse:0,aiming:false,sprinting:false,defeated:false});
+ const make=(kind,x,z,yaw)=>({kind,x,z,y:0,vy:0,yaw,vx:0,vz:0,hp:100,shield:0,charge:6,charging:0,inventory:{heal:0,shield:0,boost:0},boost:0,stamina:100,sprintRegenDelay:0,cool:0,flash:0,tags:0,pulses:0,collected:0,itemsUsed:0,grounded:true,walk:0,stepDistance:0,lastPulse:0,aiming:false,sprinting:false,sliding:false,slideTime:0,slideWasHeld:false,slideDirX:0,slideDirZ:1,mantling:false,mantleTime:0,mantleDuration:.5,mantleFromX:0,mantleFromZ:0,mantleFromY:0,mantleTargetX:0,mantleTargetZ:0,mantleTargetY:0,mantleArc:0,hurdling:false,hurdleTime:0,landing:0,moveState:'idle',defeated:false});
  return {id,random,elapsed:0,finished:false,result:null,skill:difficulty==='adaptive'?adaptSkill(history):(DIFFICULTIES[difficulty]??.43),difficulty,
   player:make(player,-10,0,Math.PI/2),cpu:make(other,10,0,-Math.PI/2),pickups:PICKUP_PLAN.map(([x,z,kind],i)=>({id:'p'+i,x,z,kind,active:true})),
   crates:CRATE_PLAN.map(([x,z],i)=>({id:'c'+i,x,z,kind:randKind(random),open:false})),pulses:[],events:[],zone:28,
@@ -71,31 +71,124 @@ export function surfaceHeight(s,x,z,y){
  }
  return h;
 }
-export function blocked(s,x,z,y=0,r=.36){
+export function blocked(s,x,z,y=0,r=.36,height=1.85){
  if(Math.abs(x)>LIMIT-r||Math.abs(z)>LIMIT-r)return true;
- return physicalWalls(s).some(o=>contains(o,x,z,r)&&y<o.base+o.h-.06&&y+1.4>o.base);
+ return physicalWalls(s).some(o=>contains(o,x,z,r)&&y<o.base+o.h-.06&&y+height>o.base);
+}
+function obstacleAhead(s,a,dx,dz){
+ const size=Math.hypot(dx,dz);if(size<.05)return null;
+ const nx=dx/size,nz=dz/size,x=a.x+nx*.92,z=a.z+nz*.92;
+ return physicalWalls().filter(o=>contains(o,x,z,.34)&&a.y<o.base+o.h-.05&&a.y+1.9>o.base).sort((p,q)=>p.h-q.h)[0]||null;
+}
+function beginMantle(s,a,o,nx,nz){
+ const top=o.base+o.h,height=top-a.y;
+ if(height<1.12||height>2.12)return false;
+ const projection=(o.x-a.x)*nx+(o.z-a.z)*nz;
+ const half=Math.abs(nx)*o.w/2+Math.abs(nz)*o.d/2;
+ const travel=Math.max(.82,projection+half+.68);
+ const tx=clamp(a.x+nx*travel,-LIMIT+.4,LIMIT-.4),tz=clamp(a.z+nz*travel,-LIMIT+.4,LIMIT-.4);
+ if(blocked(s,tx,tz,0,.32,1.75))return false;
+ a.mantling=true;a.mantleTime=0;a.mantleDuration=clamp(.44+height*.045,.48,.58);
+ a.mantleFromX=a.x;a.mantleFromZ=a.z;a.mantleFromY=a.y;
+ a.mantleTargetX=tx;a.mantleTargetZ=tz;a.mantleTargetY=surfaceHeight(s,tx,tz,4);
+ a.mantleArc=Math.max(1.55,height+.48);a.vx=0;a.vz=0;a.vy=0;a.grounded=false;a.sliding=false;a.sprinting=false;
+ emit(s,'mantle',a);return true;
+}
+function updateMantle(s,a,dt){
+ a.mantleTime+=dt;const p=clamp(a.mantleTime/a.mantleDuration,0,1),ease=p*p*(3-2*p);
+ a.x=a.mantleFromX+(a.mantleTargetX-a.mantleFromX)*ease;
+ a.z=a.mantleFromZ+(a.mantleTargetZ-a.mantleFromZ)*ease;
+ a.y=a.mantleFromY+(a.mantleTargetY-a.mantleFromY)*ease+Math.sin(Math.PI*p)*a.mantleArc;
+ a.vx=(a.mantleTargetX-a.mantleFromX)/a.mantleDuration;
+ a.vz=(a.mantleTargetZ-a.mantleFromZ)/a.mantleDuration;
+ if(p>=1){a.mantling=false;a.y=a.mantleTargetY;a.vx*=.34;a.vz*=.34;a.vy=0;a.grounded=true;a.landing=.18;emit(s,'land',a,{mantle:true});}
+ a.walk+=Math.hypot(a.vx,a.vz)*dt;
+ a.moveState=a.mantling?'mantling':'landing';
+}
+function updateMovementState(a){
+ const speed=Math.hypot(a.vx,a.vz);
+ if(a.mantling)a.moveState='mantling';
+ else if(a.sliding)a.moveState='sliding';
+ else if(!a.grounded)a.moveState=a.hurdling?'hurdling':a.vy>0?'jump-up':'falling';
+ else if(a.landing>0)a.moveState='landing';
+ else if(speed<.16)a.moveState='idle';
+ else if(a.sprinting)a.moveState='sprint';
+ else if(speed<3.05)a.moveState='walk';
+ else a.moveState='jog';
 }
 function move(s,a,input,dt){
  const size=Math.hypot(input.x||0,input.z||0),scale=size>1?1/size:1;
- const wantsSprint=!!input.sprint&&size>.08&&(a.grounded||a.sprinting)&&a.stamina>=12;
- const speed=(wantsSprint?7.6:4.6)*(a.boost>0?1.20:1);
- const dx=(input.x||0)*scale*speed,dz=(input.z||0)*scale*speed,t=1-Math.exp(-dt*17);
- a.vx+=(dx-a.vx)*t;a.vz+=(dz-a.vz)*t;
- if(input.aim&&Number.isFinite(input.yaw))a.yaw=input.yaw;else if(size>.05)a.yaw=angle({x:dx,z:dz});
- let x=clamp(a.x+a.vx*dt,-LIMIT+.36,LIMIT-.36),z=clamp(a.z+a.vz*dt,-LIMIT+.36,LIMIT-.36);
- if(!blocked(s,x,a.z,a.y))a.x=x;else a.vx=0;
- if(!blocked(s,a.x,z,a.y))a.z=z;else a.vz=0;
- const floor=surfaceHeight(s,a.x,a.z,a.y);
- if(a.grounded&&input.jump){a.vy=7;a.grounded=false;emit(s,'jump',a);}
- a.vy-=18*dt;a.y+=a.vy*dt;
- if(a.y<=floor){if(!a.grounded)emit(s,'land',a);a.y=floor;a.vy=0;a.grounded=true;}else a.grounded=false;
- a.sprinting=wantsSprint&&Math.hypot(a.vx,a.vz)>1.2;
+ const ix=(input.x||0)*scale,iz=(input.z||0)*scale;
+ a.landing=Math.max(0,a.landing-dt);a.hurdleTime=Math.max(0,a.hurdleTime-dt);
+ if(a.mantling){updateMantle(s,a,dt);updateMovementState(a);return;}
+ if(input.jump&&a.sliding){
+  a.sliding=false;a.vy=input.sprint?8.25:7.35;a.grounded=false;emit(s,'slide',a,{phase:'end'});emit(s,'jump',a);
+ }else if(input.jump&&a.grounded){
+  const obstacle=obstacleAhead(s,a,ix,iz);
+  if(obstacle){
+   const height=obstacle.base+obstacle.h-a.y;
+   if(height>.18&&height<=1.12){a.hurdling=true;a.hurdleTime=.46;a.vy=8.15;a.grounded=false;emit(s,'hurdle',a);}
+   else if(beginMantle(s,a,obstacle,ix,iz)){a.slideWasHeld=!!input.slide;updateMantle(s,a,dt);updateMovementState(a);return;}
+   else{a.vy=a.sprinting||input.sprint?8.25:7.35;a.grounded=false;emit(s,'jump',a);}
+  }else{a.vy=a.sprinting||input.sprint?8.25:7.35;a.grounded=false;emit(s,'jump',a);}
+ }
+ const currentSpeed=Math.hypot(a.vx,a.vz);
+ if(input.slide&&!a.slideWasHeld&&a.grounded&&!a.sliding&&currentSpeed>=3.0){
+  a.sliding=true;a.slideTime=0;
+  const inv=currentSpeed>0.1?1/currentSpeed:1;a.slideDirX=a.vx*inv;a.slideDirZ=a.vz*inv;
+  emit(s,'slide',a,{phase:'start'});
+ }
+ a.slideWasHeld=!!input.slide;
+ if(a.sliding&&input.sprint&&!input.slide){a.sliding=false;emit(s,'slide',a,{phase:'end'});}
+ let wantsSprint=false;
+ if(a.sliding){
+  a.slideTime+=dt;
+  if(size>.08){
+   const steer=1-Math.exp(-dt*2.7);a.slideDirX+=(ix-a.slideDirX)*steer;a.slideDirZ+=(iz-a.slideDirZ)*steer;
+   const n=Math.hypot(a.slideDirX,a.slideDirZ)||1;a.slideDirX/=n;a.slideDirZ/=n;
+  }
+  const slopeX=(surfaceHeight(s,a.x+.35,a.z,4)-surfaceHeight(s,a.x-.35,a.z,4))/.7;
+  const slopeZ=(surfaceHeight(s,a.x,a.z+.35,4)-surfaceHeight(s,a.x,a.z-.35,4))/.7;
+  const downhill=-(slopeX*a.slideDirX+slopeZ*a.slideDirZ);
+  let slideSpeed=Math.hypot(a.vx,a.vz);
+  slideSpeed=clamp((slideSpeed+downhill*9.5*dt)*Math.exp(-dt*.72),0,10.2);
+  a.vx=a.slideDirX*slideSpeed;a.vz=a.slideDirZ*slideSpeed;
+  if(slideSpeed<1.65||a.slideTime>2.1){a.sliding=false;emit(s,'slide',a,{phase:'end'});}
+ }else{
+  wantsSprint=!!input.sprint&&size>.08&&(a.grounded||a.sprinting)&&a.stamina>.5;
+  const speed=(wantsSprint?8.25:5.05)*(a.boost>0?1.20:1);
+  const dx=ix*speed,dz=iz*speed,t=1-Math.exp(-dt*(a.grounded?18:5.4));
+  a.vx+=(dx-a.vx)*t;a.vz+=(dz-a.vz)*t;
+ }
+ const radius=a.sliding?.29:.36,height=a.sliding?1.0:1.85;
+ const steps=Math.max(1,Math.ceil(Math.hypot(a.vx,a.vz)*dt/.18));
+ for(let i=0;i<steps;i++){
+  const nx=a.x+a.vx*dt/steps,nz=a.z+a.vz*dt/steps;
+  if(!blocked(s,nx,a.z,a.y,radius,height))a.x=nx;else a.vx=0;
+  if(!blocked(s,a.x,nz,a.y,radius,height))a.z=nz;else a.vz=0;
+ }
+ if(input.aim&&Number.isFinite(input.yaw))a.yaw=input.yaw;
+ else if(a.sliding&&Math.hypot(a.vx,a.vz)>.1)a.yaw=Math.atan2(a.slideDirX,a.slideDirZ);
+ else if(size>.05)a.yaw=Math.atan2(a.vx||ix,a.vz||iz);
+ if(!a.grounded){
+  a.vy-=18*dt;a.y+=a.vy*dt;
+  const floor=surfaceHeight(s,a.x,a.z,a.y+.46);
+  if(a.y<=floor){a.y=floor;a.vy=0;a.grounded=true;a.hurdling=false;a.landing=.20;emit(s,'land',a);}
+ }else{
+  const floor=surfaceHeight(s,a.x,a.z,a.y+.46);
+  if(floor>=a.y-.08&&floor-a.y<=.55){a.y=floor;a.vy=0;}
+  else{a.grounded=false;a.vy=0;}
+ }
+ a.sprinting=wantsSprint&&!a.sliding&&Math.hypot(a.vx,a.vz)>1.2;
  if(a.sprinting){a.stamina=Math.max(0,a.stamina-27*dt);a.sprintRegenDelay=.85;}
  else{a.sprintRegenDelay=Math.max(0,a.sprintRegenDelay-dt);if(a.sprintRegenDelay<=0)a.stamina=Math.min(100,a.stamina+22*dt);}
  const walked=Math.hypot(a.vx,a.vz)*dt;a.walk+=walked;
- if(a.grounded&&walked>.008){a.stepDistance+=walked;if(a.stepDistance>=.88){a.stepDistance%=.88;const surface=HOUSES.some(h=>contains(h,a.x,a.z))?'gym':Math.abs(a.x+5)<2.4||Math.abs(a.z+7)<2.5?'school':a.x>8.5&&a.z>7.5&&a.z<24.5?'stadium':'forest';emit(s,'step',a,{surface});}}else if(!a.grounded)a.stepDistance=0;
-}
-function applyPickup(s,a,kind){
+ if(a.grounded&&!a.sliding&&!a.mantling&&walked>.008){
+  a.stepDistance+=walked;
+  if(a.stepDistance>=.88){a.stepDistance%=.88;const surface=HOUSES.some(h=>contains(h,a.x,a.z))?'gym':Math.abs(a.x+5)<2.4||Math.abs(a.z+7)<2.5?'school':a.x>8.5&&a.z>7.5&&a.z<24.5?'stadium':'forest';emit(s,'step',a,{surface});}
+ }else if(!a.grounded)a.stepDistance=0;
+ updateMovementState(a);
+}function applyPickup(s,a,kind){
  if(kind==='charge')a.charge=6;
  else a.inventory[kind]=Math.min(3,(a.inventory[kind]||0)+1);
  a.collected++;emit(s,'pickup',a,{kind});
