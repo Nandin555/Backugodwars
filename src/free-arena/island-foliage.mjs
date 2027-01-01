@@ -11,7 +11,8 @@ export function createIslandFoliage(root,{count=1320}={}){
  const material=new T.MeshStandardMaterial({color:0xffffff,roughness:.96,vertexColors:true,side:T.DoubleSide});
  material.onBeforeCompile=shader=>{
   shader.uniforms.uPulseTime={value:0};
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uPulseTime;');
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>
+uniform float uPulseTime;');
   const marker='#include <begin_vertex>';
   const sway=[
    marker,
@@ -21,7 +22,8 @@ export function createIslandFoliage(root,{count=1320}={}){
    '  transformed.x+=sin(uPulseTime*1.35+phase)*.105*heightMask;',
    '  transformed.z+=cos(uPulseTime*1.05+phase*.83)*.035*heightMask;',
    '#endif'
-  ].join('\n');
+  ].join('
+');
   shader.vertexShader=shader.vertexShader.replace(marker,sway);
   material.userData.shader=shader;
  };
