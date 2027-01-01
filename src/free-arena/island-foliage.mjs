@@ -11,7 +11,7 @@ export function createIslandFoliage(root){
  const material=new T.MeshStandardMaterial({color:0xffffff,roughness:.96,vertexColors:true,side:T.DoubleSide});
  material.onBeforeCompile=shader=>{
   shader.uniforms.uPulseTime={value:0};
-  shader.vertexShader='uniform float uPulseTime;\n'+shader.vertexShader;
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uPulseTime;');
   const marker='#include <begin_vertex>';
   const sway=[
    marker,
