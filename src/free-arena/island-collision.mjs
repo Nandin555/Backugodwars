@@ -1,7 +1,7 @@
 // Solid footprints for the phase-one island landmarks.
 // Kept separate from rendering so movement, camera checks and CPU routing share
 // the same collision source. Decorative foliage and low props remain passable.
-import {rectangle} from './core.mjs';
+const rectangle=(x,z,w,d,h=3,base=0)=>({x,z,w,d,h,base});
 
 export const ISLAND_COLLIDERS=[
   // Frostline lookout tower
