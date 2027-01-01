@@ -64,7 +64,7 @@ for(const key of Object.keys(touchSettings))$(key).addEventListener('input',()=>
 $('touchReset').onclick=()=>{for(const [key,[def]] of Object.entries(touchSettings))$(key).value=def;updateTouchSettings();};
 updateTouchSettings(false);renderPcSettings();
 function showToast(msg,duration=1.4){$('toast').textContent=msg;toastTime=duration;}
-function selectedQuality(){return qualityPicker.value==='auto'?(matchMedia('(pointer:coarse)').matches||(navigator.hardwareConcurrency||4)<6?'low':'medium'):qualityPicker.value;}
+function selectedQuality(){if(qualityPicker.value!=='auto')return qualityPicker.value;const mobile=matchMedia('(pointer:coarse)').matches||/iPhone|iPod|Android/i.test(navigator.userAgent);const cores=navigator.hardwareConcurrency||4;const memory=navigator.deviceMemory||0;return mobile?(cores>=6&&memory>=4?'medium':'low'):(cores<6?'low':'medium');}
 function clearInput(){bindingCapture=null;renderPcSettings();keys.clear();joyId=null;joystick={x:0,z:0};$('joyKnob').style.transform='';lookId=null;lookPoint=null;lookDrag=false;actionHold=false;sprintHold=false;slideHold=false;sprintToggle=false;mouseAim=false;padAim=false;aim=false;$('aim').setAttribute('aria-pressed','false');for(const k in edges)edges[k]=k==='use'?null:false;padPrev=[];}
 function start(){
  $('error').hidden=true;
@@ -246,7 +246,7 @@ function loop(t){
   let used=false;acc=Math.min(.10,acc+dt);while(acc>=1/60){step(match,input(1/60),1/60);acc-=1/60;used=true;if(match.finished)break;}
   if(used)events();if(match.finished)showResult();
   if(toastTime>0){toastTime-=dt;if(toastTime<=0)$('toast').textContent='';}
-  if(qualityPicker.value==='auto'){adaptiveSamples.push(dt);if(adaptiveSamples.length>100)adaptiveSamples.shift();if(adaptiveSamples.length===100&&t-sampleAt>4000){sampleAt=t;if(adaptiveSamples.reduce((a,b)=>a+b,0)/100>.029&&quality!=='low'){quality='low';view.setQuality(quality);}adaptiveSamples=[];}}
+  if(qualityPicker.value==='auto'){adaptiveSamples.push(dt);if(adaptiveSamples.length>100)adaptiveSamples.shift();if(adaptiveSamples.length===100&&t-sampleAt>4000){sampleAt=t;const average=adaptiveSamples.reduce((a,b)=>a+b,0)/adaptiveSamples.length;if(average>.029&&quality!=='low'){quality='low';view.setQuality(quality);game.dataset.graphics=quality;}else if(average<.018&&quality==='low'&&t-sampleAt>12000){quality=matchMedia('(pointer:coarse)').matches?'medium':'high';view.setQuality(quality);game.dataset.graphics=quality;}adaptiveSamples=[];}}
  }
  if(t-lastUi>85){updateHud();lastUi=t;}
  if(paused)return;
