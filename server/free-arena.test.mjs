@@ -124,3 +124,11 @@ test('town storefronts have walkable interiors and solid exterior walls',()=>{
  assert.ok(blocked(s,10,-19)===false);
  assert.ok(blocked(s,12.48,-19));
 });
+
+test('farm shed has a walkable interior and open front entrance',()=>{
+ const s=make();
+ assert.equal(blocked(s,-2,23),false);
+ assert.equal(blocked(s,-2,25),false);
+ assert.ok(blocked(s,-4.42,23));
+ assert.ok(blocked(s,-2,21.08));
+});
