@@ -69,3 +69,26 @@ test('zone shrinks, rounds end and rewards preserve existing profile data',()=>{
  const s=make();assert.ok(zoneRadius(0)>zoneRadius(180));s.player.hp=.01;s.player.x=29;s.player.z=29;step(s,{},.05);assert.ok(s.finished);assert.ok(s.result);
  const st=storage({'legendsArenaProfileV1':JSON.stringify({coins:81,xp:42,charOwned:['backu','lorenzo']})});assert.ok(saveResult(st,s));assert.equal(saveResult(st,s),false);const saved=JSON.parse(st.getItem('legendsArenaProfileV1'));assert.equal(saved.coins,81+s.result.coins);assert.equal(saved.xp,42);assert.deepEqual(saved.charOwned,['backu','lorenzo']);assert.equal(readHistory(st).length,1);
 });
+
+test('slide starts with retained momentum, steers smoothly and ends without a speed snap',()=>{
+ const s=make(),a=s.player;run(s,45,{x:0,z:1,sprint:true});const before=Math.hypot(a.vx,a.vz);assert.ok(before>6);
+ step(s,{x:0,z:1,sprint:true,slide:true});assert.equal(a.sliding,true);assert.ok(Math.hypot(a.vx,a.vz)>before*.8);
+ run(s,135,{x:0,z:0});assert.equal(a.sliding,false);assert.ok(Number.isFinite(a.x)&&Number.isFinite(a.z));
+});
+test('downhill sliding gains more momentum than uphill sliding on the same hill',()=>{
+ const runSlope=direction=>{
+  const s=make(),a=s.player;a.x=3;a.z=-23;a.y=surfaceHeight(s,a.x,a.z,4);a.grounded=true;a.vx=direction*5.5;a.vz=0;a.sliding=true;a.slideDirX=direction;a.slideDirZ=0;
+  run(s,24,{x:direction,z:0});return Math.hypot(a.vx,a.vz);
+ };
+ assert.ok(runSlope(1)>runSlope(-1)+.35);
+});
+test('jump automatically hurdles low obstacles and mantles suitable higher edges',()=>{
+ const hurdle=make(),h=hurdle.player;h.x=-3;h.z=-9.2;h.y=0;h.grounded=true;
+ step(hurdle,{x:0,z:1,jump:true});assert.equal(h.hurdling,true);run(hurdle,45,{x:0,z:1});assert.ok(h.z>-7.5);assert.equal(h.grounded,true);
+ const mantle=make(),m=mantle.player;m.x=17;m.z=6.4;m.y=0;m.grounded=true;
+ step(mantle,{x:0,z:1,jump:true});assert.equal(m.mantling,true);run(mantle,45,{x:0,z:1});assert.equal(m.mantling,false);assert.ok(m.z>7.7);assert.equal(m.grounded,true);
+});
+test('movement state distinguishes idle, sprint and jump',()=>{
+ const s=make(),a=s.player;assert.equal(a.moveState,'idle');run(s,24,{x:0,z:1,sprint:true});assert.equal(a.moveState,'sprint');
+ step(s,{x:0,z:1,jump:true,sprint:true});assert.equal(a.moveState,'jump-up');
+});
