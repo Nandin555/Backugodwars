@@ -89,7 +89,7 @@ function buildMeadow(root){
   box(root,white,-2,1.25,21.08,5,2.5,.16);
   box(root,white,-3.6,1.25,24.92,1.8,2.5,.16);box(root,white,-.4,1.25,24.92,1.8,2.5,.16);
   const roof=box(root,rust,-2,2.8,23,5.8,.3,4.8);roof.rotation.z=.08;
-  box(root,wood,-2,.75,25.05,1.4,1.5,.12);
+  box(root,wood,-2.62,.75,24.98,.12,1.5,.12);
   // Hay bales and a workbench give the shed a usable, readable interior.
   for(const [x,z] of [[-3.5,22],[-3.5,23.2],[-.8,22.2]])box(root,makeMat(0xc7a45e),x,.42,z,.82,.78,.72);
   box(root,wood,-.9,.72,23.8,1.5,.12,.72);box(root,wood,-1.45,.36,23.8,.12,.72,.12);box(root,wood,-.35,.36,23.8,.12,.72,.12);
