@@ -17,7 +17,7 @@ export const STATIC_COLLIDERS=[
  rectangle(17,7.7,16,.24,1.4),rectangle(17,24.3,16,.24,1.4),
  rectangle(8.7,10.1,.24,4.8,1.4),rectangle(8.7,21.9,.24,4.8,1.4),
  rectangle(25.3,16,.24,16.6,1.4),
- rectangle(7,-3,1.4,1.4,3),rectangle(7,3,1.4,1.4,3),
+ rectangle(5.3,-3,.5,.9,3),rectangle(8.7,-3,.5,.9,3),rectangle(5.3,3,.5,.9,3),rectangle(8.7,3,.5,.9,3),
  rectangle(-3,-8,3,1,1),rectangle(11,13,3,1,1),rectangle(-11,24,3,1,1)
 ];
 // Elevated recreational walkway, with open passage beneath it.
