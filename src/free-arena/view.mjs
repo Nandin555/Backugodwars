@@ -140,7 +140,7 @@ export class ArenaView{
    for(let j=0;j<rings;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+n+1;idx.push(a,a+1,b,b,a+1,b+1);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();return g;
   });
   mesh(g,hillGeometry,mat(0x7eaf82,.96),HILL.x,0,HILL.z);
-  for(const z of [-3,3]){box(g,beam,7,1.5,z,1.4,3,1.4);box(g,stone,7,2.96,z,1.65,.14,1.65);}
+  for(const z of [-3,3])for(const x of [5.3,8.7]){box(g,beam,x,1.5,z,.5,3,.9);box(g,stone,x,2.96,z,.7,.14,1.05);}
   for(const x of [-8,8,22,-22]){cyl(g,beam,x,.15,-4,.27,.3);cyl(g,beam,x,1.55,-4,.055,2.9);box(g,beam,x,3.02,-4,.6,.12,.50);box(g,cyan,x,2.92,-4,.45,.07,.38);}
   for(let i=0;i<30;i++){const x=R()*56-28,z=R()*56-28;if(Math.abs(x+5)<3||Math.abs(z+7)<3)continue;ell(g,mat(0x98b18c,.95),x,.07,z,.30+R()*.16,.09,.24);}
   // Layered grassy terrain beyond the arena boundary for natural depth.
