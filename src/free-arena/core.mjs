@@ -42,7 +42,7 @@ const randKind=(r)=>['heal','shield','charge','boost'][Math.floor(r()*4)];
 export function makeMatch({hero='backu',opponent,difficulty='adaptive',history=[],seed=Date.now(),id=String(seed)}={}){
  const random=rng(seed),player=HEROES.includes(hero)?hero:'backu',choices=HEROES.filter(x=>x!==player);
  const other=choices.includes(opponent)?opponent:choices[Math.floor(random()*choices.length)];
- const make=(kind,x,z,yaw)=>({kind,x,z,y:0,vy:0,yaw,vx:0,vz:0,hp:100,shield:0,charge:6,charging:0,inventory:{heal:0,shield:0,boost:0},boost:0,stamina:100,sprintRegenDelay:0,cool:0,flash:0,tags:0,pulses:0,collected:0,itemsUsed:0,grounded:true,walk:0,stepDistance:0,lastPulse:0,aiming:false,sprinting:false,sliding:false,slideTime:0,slideWasHeld:false,slideTriggered:false,slideDirX:0,slideDirZ:1,mantling:false,mantleTime:0,mantleDuration:.5,mantleFromX:0,mantleFromZ:0,mantleFromY:0,mantleTargetX:0,mantleTargetZ:0,mantleTargetY:0,mantleArc:0,hurdling:false,hurdleTime:0,landing:0,moveState:'idle',defeated:false});
+ const make=(kind,x,z,yaw)=>({kind,x,z,y:0,vy:0,yaw,vx:0,vz:0,hp:100,shield:0,charge:6,charging:0,inventory:{heal:0,shield:0,boost:0},boost:0,stamina:100,sprintRegenDelay:0,cool:0,flash:0,tags:0,pulses:0,collected:0,itemsUsed:0,grounded:true,walk:0,stepDistance:0,lastPulse:0,aiming:false,sprinting:false,sliding:false,crouching:false,slideTime:0,slideWasHeld:false,slideTriggered:false,slideDirX:0,slideDirZ:1,mantling:false,mantleTime:0,mantleDuration:.5,mantleFromX:0,mantleFromZ:0,mantleFromY:0,mantleTargetX:0,mantleTargetZ:0,mantleTargetY:0,mantleArc:0,hurdling:false,hurdleTime:0,landing:0,moveState:'idle',defeated:false});
  return {id,random,elapsed:0,finished:false,result:null,skill:difficulty==='adaptive'?adaptSkill(history):(DIFFICULTIES[difficulty]??.43),difficulty,
   player:make(player,-10,0,Math.PI/2),cpu:make(other,10,0,-Math.PI/2),pickups:PICKUP_PLAN.map(([x,z,kind],i)=>({id:'p'+i,x,z,kind,active:true})),
   crates:CRATE_PLAN.map(([x,z],i)=>({id:'c'+i,x,z,kind:randKind(random),open:false})),pulses:[],events:[],zone:28,
@@ -91,7 +91,7 @@ function beginMantle(s,a,o,nx,nz){
  a.mantling=true;a.mantleTime=0;a.mantleDuration=clamp(.44+height*.045,.48,.58);
  a.mantleFromX=a.x;a.mantleFromZ=a.z;a.mantleFromY=a.y;
  a.mantleTargetX=tx;a.mantleTargetZ=tz;a.mantleTargetY=surfaceHeight(s,tx,tz,4);
- a.mantleArc=Math.max(1.55,height+.48);a.vx=0;a.vz=0;a.vy=0;a.grounded=false;a.sliding=false;a.sprinting=false;
+ a.mantleArc=Math.max(1.55,height+.48);a.vx=0;a.vz=0;a.vy=0;a.grounded=false;a.sliding=false;a.crouching=false;a.sprinting=false;
  emit(s,'mantle',a);return true;
 }
 function updateMantle(s,a,dt){
@@ -109,6 +109,7 @@ function updateMovementState(a){
  const speed=Math.hypot(a.vx,a.vz);
  if(a.mantling)a.moveState='mantling';
  else if(a.sliding)a.moveState='sliding';
+ else if(a.crouching)a.moveState='crouch';
  else if(!a.grounded)a.moveState=a.hurdling?'hurdling':a.vy>0?'jump-up':'falling';
  else if(a.landing>0)a.moveState='landing';
  else if(speed<.16)a.moveState='idle';
@@ -122,7 +123,7 @@ function move(s,a,input,dt){
  a.landing=Math.max(0,a.landing-dt);a.hurdleTime=Math.max(0,a.hurdleTime-dt);
  if(a.mantling){updateMantle(s,a,dt);updateMovementState(a);return;}
  if(input.jump&&a.sliding){
-  a.sliding=false;a.vy=input.sprint?8.25:7.35;a.grounded=false;emit(s,'slide',a,{phase:'end'});emit(s,'jump',a);
+  a.sliding=false;a.crouching=false;a.vy=input.sprint?8.25:7.35;a.grounded=false;emit(s,'slide',a,{phase:'end'});emit(s,'jump',a);
  }else if(input.jump&&a.grounded){
   const obstacle=obstacleAhead(s,a,ix,iz);
   if(obstacle){
@@ -135,11 +136,12 @@ function move(s,a,input,dt){
  const currentSpeed=Math.hypot(a.vx,a.vz);
  if(!input.slide)a.slideTriggered=false;
  if(input.slide&&!a.slideTriggered&&a.grounded&&!a.sliding&&currentSpeed>=3.0){
-  a.sliding=true;a.slideTime=0;a.slideTriggered=true;
+  a.sliding=true;a.crouching=false;a.slideTime=0;a.slideTriggered=true;
   const inv=currentSpeed>0.1?1/currentSpeed:1;a.slideDirX=a.vx*inv;a.slideDirZ=a.vz*inv;
   emit(s,'slide',a,{phase:'start'});
  }
  if(a.sliding&&input.sprint&&!input.slide){a.sliding=false;emit(s,'slide',a,{phase:'end'});}
+ a.crouching=!!input.slide&&a.grounded&&!a.sliding&&size<.08&&currentSpeed<3.0;
  let wantsSprint=false;
  if(a.sliding){
   a.slideTime+=dt;
@@ -160,7 +162,7 @@ function move(s,a,input,dt){
   const dx=ix*speed,dz=iz*speed,t=1-Math.exp(-dt*(a.grounded?18:5.4));
   a.vx+=(dx-a.vx)*t;a.vz+=(dz-a.vz)*t;
  }
- const radius=a.sliding?.29:.36,height=a.sliding?1.0:1.85;
+ const radius=a.sliding?.29:.36,height=a.sliding||a.crouching?1.0:1.85;
  const steps=Math.max(1,Math.ceil(Math.hypot(a.vx,a.vz)*dt/.18));
  for(let i=0;i<steps;i++){
   const nx=a.x+a.vx*dt/steps,nz=a.z+a.vz*dt/steps;
