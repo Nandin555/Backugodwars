@@ -5,6 +5,7 @@ export const DIFFICULTIES={beginner:.22,normal:.43,hard:.68,expert:.88};
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 import {terrainHeight} from './island-terrain.mjs';
 import {ISLAND_COLLIDERS} from './island-collision.mjs';
+import {isIslandWater,WATER_SURFACE} from './island-water.mjs';
 const TAU=2*Math.PI,dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),angle=a=>Math.atan2(a.x,a.z);
 export const rectangle=(x,z,w,d,h=3,base=0)=>({x,z,w,d,h,base});
 export const HOUSES=[{x:-17,z:-14,w:9,d:8,color:0xf5c58d},{x:17,z:-15,w:9,d:8,color:0x9ed2df},{x:-17,z:3,w:8,d:7,color:0xdeb7a1}];
@@ -45,7 +46,7 @@ const randKind=(r)=>['heal','shield','charge','boost'][Math.floor(r()*4)];
 export function makeMatch({hero='backu',opponent,difficulty='adaptive',history=[],seed=Date.now(),id=String(seed)}={}){
  const random=rng(seed),player=HEROES.includes(hero)?hero:'backu',choices=HEROES.filter(x=>x!==player);
  const other=choices.includes(opponent)?opponent:choices[Math.floor(random()*choices.length)];
- const make=(kind,x,z,yaw)=>({kind,x,z,y:0,vy:0,yaw,vx:0,vz:0,hp:100,shield:0,charge:6,charging:0,inventory:{heal:0,shield:0,boost:0},boost:0,stamina:100,sprintRegenDelay:0,cool:0,flash:0,tags:0,pulses:0,collected:0,itemsUsed:0,grounded:true,walk:0,stepDistance:0,lastPulse:0,aiming:false,sprinting:false,sliding:false,crouching:false,slideTime:0,slideWasHeld:false,slideTriggered:false,slideDirX:0,slideDirZ:1,mantling:false,mantleTime:0,mantleDuration:.5,mantleFromX:0,mantleFromZ:0,mantleFromY:0,mantleTargetX:0,mantleTargetZ:0,mantleTargetY:0,mantleArc:0,hurdling:false,hurdleTime:0,landing:0,moveState:'idle',defeated:false});
+ const make=(kind,x,z,yaw)=>({kind,x,z,y:0,vy:0,yaw,vx:0,vz:0,hp:100,shield:0,charge:6,charging:0,inventory:{heal:0,shield:0,boost:0},boost:0,stamina:100,sprintRegenDelay:0,cool:0,flash:0,tags:0,pulses:0,collected:0,itemsUsed:0,grounded:true,walk:0,stepDistance:0,lastPulse:0,aiming:false,sprinting:false,sliding:false,crouching:false,swimming:false,diving:false,slideTime:0,slideWasHeld:false,slideTriggered:false,slideDirX:0,slideDirZ:1,mantling:false,mantleTime:0,mantleDuration:.5,mantleFromX:0,mantleFromZ:0,mantleFromY:0,mantleTargetX:0,mantleTargetZ:0,mantleTargetY:0,mantleArc:0,hurdling:false,hurdleTime:0,landing:0,moveState:'idle',defeated:false});
  return {id,random,elapsed:0,finished:false,result:null,skill:difficulty==='adaptive'?adaptSkill(history):(DIFFICULTIES[difficulty]??.43),difficulty,
   player:make(player,-10,0,Math.PI/2),cpu:make(other,10,0,-Math.PI/2),pickups:PICKUP_PLAN.map(([x,z,kind],i)=>({id:'p'+i,x,z,kind,active:true})),
   crates:CRATE_PLAN.map(([x,z],i)=>({id:'c'+i,x,z,kind:randKind(random),open:false})),pulses:[],events:[],zone:28,
@@ -110,7 +111,8 @@ function updateMantle(s,a,dt){
 }
 function updateMovementState(a){
  const speed=Math.hypot(a.vx,a.vz);
- if(a.mantling)a.moveState='mantling';
+ if(a.swimming)a.moveState=a.diving?'diving':'swimming';
+ else if(a.mantling)a.moveState='mantling';
  else if(a.sliding)a.moveState='sliding';
  else if(a.crouching)a.moveState='crouch';
  else if(!a.grounded)a.moveState=a.hurdling?'hurdling':a.vy>0?'jump-up':'falling';
@@ -124,6 +126,28 @@ function move(s,a,input,dt){
  const size=Math.hypot(input.x||0,input.z||0),scale=size>1?1/size:1;
  const ix=(input.x||0)*scale,iz=(input.z||0)*scale;
  a.landing=Math.max(0,a.landing-dt);a.hurdleTime=Math.max(0,a.hurdleTime-dt);
+ // Coastal water is a real movement surface: entering it switches to buoyant
+ // locomotion, while the existing slide input controls diving below the surface.
+ if(a.swimming||isIslandWater(a.x,a.z)){
+  if(isIslandWater(a.x,a.z)){
+   a.swimming=true;a.sliding=false;a.crouching=false;a.mantling=false;a.sprinting=false;
+   a.diving=!!input.slide;
+   const speed=a.diving?2.35:3.45,targetX=ix*speed,targetZ=iz*speed,t=1-Math.exp(-dt*5.5);
+   a.vx+=(targetX-a.vx)*t;a.vz+=(targetZ-a.vz)*t;
+   const steps=Math.max(1,Math.ceil(Math.hypot(a.vx,a.vz)*dt/.16));
+   for(let i=0;i<steps;i++){
+    const nx=a.x+a.vx*dt/steps,nz=a.z+a.vz*dt/steps;
+    if(isIslandWater(nx,nz)||!blocked(s,nx,a.z,0,.30,1.2))a.x=nx;else a.vx=0;
+    if(isIslandWater(a.x,nz)||!blocked(s,a.x,nz,0,.30,1.2))a.z=nz;else a.vz=0;
+   }
+   const targetY=WATER_SURFACE-(a.diving?.95:.12);
+   a.y+=(targetY-a.y)*(1-Math.exp(-dt*7));a.vy=0;a.grounded=true;
+   if(size>.05)a.yaw=Math.atan2(a.vx||ix,a.vz||iz);
+   a.stamina=Math.min(100,a.stamina+12*dt);a.stepDistance=0;a.walk+=Math.hypot(a.vx,a.vz)*dt;
+   updateMovementState(a);return;
+  }
+  a.swimming=false;a.diving=false;a.y=surfaceHeight(s,a.x,a.z,4);a.vy=0;a.grounded=true;
+ }
  if(a.mantling){updateMantle(s,a,dt);updateMovementState(a);return;}
  if(input.jump&&a.sliding){
   a.sliding=false;a.crouching=false;a.vy=input.sprint?8.25:7.35;a.grounded=false;emit(s,'slide',a,{phase:'end'});emit(s,'jump',a);
