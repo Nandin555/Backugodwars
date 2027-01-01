@@ -8,6 +8,7 @@ on:
       - 'arena-mode-picker.js'
       - 'index.html'
       - 'tests/free-arena-browser.cjs'
+      - 'server/free-arena.test.mjs'
       - '.github/workflows/pulse-arena-browser.yml'
   pull_request:
     branches: [main]
