@@ -77,22 +77,22 @@ function makeEmitter(model){
  return g;
 }
 function animateRig(m,a,dt,now){
- const speed=Math.hypot(a.vx,a.vz),run=clamp(speed/(a.sprinting?8.25:5.05),0,1),phase=a.walk*4.6*motionStyle(a.kind).stride*(a.sprinting?1.2:1),air=!a.grounded,sliding=!!a.sliding,crouching=!!a.crouching,mantling=!!a.mantling,pulse=a.lastPulse>0;
+ const speed=Math.hypot(a.vx,a.vz),run=clamp(speed/(a.sprinting?8.25:5.05),0,1),phase=a.walk*4.6*motionStyle(a.kind).stride*(a.sprinting?1.2:1),air=!a.grounded,sliding=!!a.sliding,crouching=!!a.crouching,mantling=!!a.mantling,swimming=!!a.swimming,pulse=a.lastPulse>0;
  const t=damping(dt,sliding?19:22),blend=(o,k,v)=>o[k]+=(v-o[k])*t;
  m.root.position.set(a.x,a.y,a.z);
  const yaw=m.root.rotation.y+shortestAngle(m.root.rotation.y,a.yaw)*damping(dt,22);m.root.rotation.y=yaw;
  blend(m.body.rotation,'z',a.defeated?-1.43:a.flash>0?.07*Math.sin(now*24):sliding?-.10:crouching?-.05:mantling?.06:0);
- blend(m.body.rotation,'x',a.defeated?-.3:mantling?-.28:sliding?.34:crouching?.18:a.aiming?-.10:a.sprinting?-.20:-.035*run);
- blend(m.body.position,'y',a.defeated?.45:sliding?-.22:crouching?-.13:air?.04:-.06*run+Math.sin(phase*2)*.025*run);
- blend(m.pivot.rotation,'x',sliding?.22:crouching?.16:air?-.13:run*(a.sprinting?.18:.13));
+ blend(m.body.rotation,'x',a.defeated?-.3:swimming?(a.diving?.42:.12):mantling?-.28:sliding?.34:crouching?.18:a.aiming?-.10:a.sprinting?-.20:-.035*run);
+ blend(m.body.position,'y',a.defeated?.45:swimming?Math.sin(phase*1.4)*.045:sliding?-.22:crouching?-.13:air?.04:-.06*run+Math.sin(phase*2)*.025*run);
+ blend(m.pivot.rotation,'x',swimming?-.08:sliding?.22:crouching?.16:air?-.13:run*(a.sprinting?.18:.13));
  blend(m.pivot.rotation,'y',Math.sin(phase)*.08*run);
  for(let i=0;i<2;i++){
   const sign=i===0?-1:1,[shoulder,elbow]=m.arms[i],[hip,knee,foot]=m.legs[i],wave=Math.sin(phase+Math.PI*i),swing=a.sprinting?.88:.58;
-  blend(shoulder.rotation,'x',a.defeated?-.4:mantling?(i===0?-1.72:-1.48):sliding?(i===0?-.92:-.58):crouching?-.58:i===1?(pulse?-1.6:a.aiming?-1.15:-.75):a.aiming?-.95:air?-.55:-wave*swing*run-.22);
+  blend(shoulder.rotation,'x',a.defeated?-.4:swimming?(i===0?-.48-.22*Math.sin(phase):-.48+.22*Math.sin(phase)):mantling?(i===0?-1.72:-1.48):sliding?(i===0?-.92:-.58):crouching?-.58:i===1?(pulse?-1.6:a.aiming?-1.15:-.75):a.aiming?-.95:air?-.55:-wave*swing*run-.22);
   blend(shoulder.rotation,'z',sign*(a.defeated?.40:sliding?.24:mantling?.12:.13));
   blend(elbow.rotation,'x',mantling?-1.12:sliding?(i===0?-.88:-.58):crouching?-.48:i===1?(pulse?-.19:a.aiming?-.55:-.75):a.aiming?-.62:-.55-.25*run);
-  blend(hip.rotation,'x',a.defeated?.16:mantling?(i===0?-.58:.42):sliding?(i===0?1.05:-.68):crouching?.48:air?(i===0?-.40:.27):wave*(a.sprinting?.84:.55)*run);
-  blend(knee.rotation,'x',a.defeated?.28:mantling?.58:sliding?(i===0?1.36:.94):crouching?.82:air?.62:Math.max(0,-wave)*(a.sprinting?1:.73)*run+.06);
+  blend(hip.rotation,'x',a.defeated?.16:swimming?Math.sin(phase+Math.PI*i)*.48:mantling?(i===0?-.58:.42):sliding?(i===0?1.05:-.68):crouching?.48:air?(i===0?-.40:.27):wave*(a.sprinting?.84:.55)*run);
+  blend(knee.rotation,'x',a.defeated?.28:swimming?.38+Math.max(0,Math.sin(phase+Math.PI*i))*.34:mantling?.58:sliding?(i===0?1.36:.94):crouching?.82:air?.62:Math.max(0,-wave)*(a.sprinting?1:.73)*run+.06);
   blend(foot.rotation,'x',sliding?-.28:-(hip.rotation.x+knee.rotation.x)*.25);
  }
  const blink=(now+(m.def.height||0))%4.7;for(const l of m.lids)blend(l.scale,'y',Math.max(.001,blink<.14?.044*Math.sin(blink/.14*Math.PI):.001));
@@ -180,15 +180,15 @@ function animateRig(m,a,dt,now){
   this.crowns.forEach((c,i)=>c.rotation.z=Math.sin(now*1.6+i)*.035);
   for(const h of this.roofs){h.roof.visible=!(Math.abs(s.player.x-h.x)<h.w*.65&&Math.abs(s.player.z-h.z)<h.d*.65);}
   this.enemyRing.visible=!s.cpu.defeated&&lineOfSight(s,s.player,s.cpu);this.enemyRing.position.set(s.cpu.x,surfaceHeight(s,s.cpu.x,s.cpu.z,s.cpu.y)+.07,s.cpu.z);this.enemyRing.scale.setScalar(1+Math.sin(now*4)*.045);
-  const a=s.player,dist=zoom?4.0:a.sliding?4.55:a.sprinting?5.95:5.25,camHeight=zoom?2.55:a.sliding?2.35:a.sprinting?3.30:2.95,side=zoom?.48:.72;
-  this.target.set(a.x,a.y+(a.sliding?.98:1.45),a.z);this.smoothYaw+=shortestAngle(this.smoothYaw,yaw)*damping(dt,22);
+  const a=s.player,dist=a.swimming?4.65:zoom?4.0:a.sliding?4.55:a.sprinting?5.95:5.25,camHeight=a.swimming?(a.diving?.72:1.85):zoom?2.55:a.sliding?2.35:a.sprinting?3.30:2.95,side=zoom?.48:.72;
+  this.target.set(a.x,a.y+(a.swimming?(a.diving?.55:1.0):a.sliding?.98:1.45),a.z);this.smoothYaw+=shortestAngle(this.smoothYaw,yaw)*damping(dt,22);
   const sy=Math.sin(this.smoothYaw),cy=Math.cos(this.smoothYaw);
   this.camGoal.set(a.x-sy*dist+cy*side,a.y+camHeight+pitch*2,a.z-cy*dist-sy*side);
   // Camera collision is a presentation-only ray along the desired camera path.
   for(let i=1;i<=12;i++){const t=i/12,x=this.target.x+(this.camGoal.x-this.target.x)*t,z=this.target.z+(this.camGoal.z-this.target.z)*t,y=this.target.y+(this.camGoal.y-this.target.y)*t;
    if(physicalWalls(s).some(b=>contains(b,x,z,.18)&&y<b.base+b.h+.15&&y>b.base)){this.camGoal.lerp(this.target,1-Math.max(.18,(i-1)/12));break;}
   }
-  this.camera.position.lerp(this.camGoal,damping(dt,a.sliding?22:20));const desiredFov=zoom?58:a.sprinting?69:65;this.camera.fov+=(desiredFov-this.camera.fov)*damping(dt,8);this.camera.updateProjectionMatrix();this.camLook.set(a.x+sy*20,a.y+(a.sliding?.98:1.35)+pitch*10,a.z+cy*20);this.camera.lookAt(this.camLook);this.camera.updateMatrixWorld(true);
+  this.camera.position.lerp(this.camGoal,damping(dt,a.sliding?22:20));const desiredFov=zoom?58:a.sprinting?69:65;this.camera.fov+=(desiredFov-this.camera.fov)*damping(dt,8);this.camera.updateProjectionMatrix();this.camLook.set(a.x+sy*20,a.y+(a.swimming?(a.diving?.55:1.0):a.sliding?.98:1.35)+pitch*10,a.z+cy*20);this.camera.lookAt(this.camLook);this.camera.updateMatrixWorld(true);
   updateIslandWater(this.islandWater,now);
   this.renderer.render(this.scene,this.camera);
  }
