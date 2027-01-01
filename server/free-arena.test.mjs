@@ -100,3 +100,18 @@ test('movement state distinguishes idle, sprint and jump',()=>{
  const s=make(),a=s.player;assert.equal(a.moveState,'idle');run(s,24,{x:0,z:1,sprint:true});assert.equal(a.moveState,'sprint');
  step(s,{x:0,z:1,jump:true,sprint:true});assert.equal(a.moveState,'jump-up');
 });
+
+test('coastal water switches actors into swimming, diving and back onto land',()=>{
+ const s=make(),a=s.player;
+ a.x=26.2;a.z=3;a.y=0;a.grounded=true;
+ step(s,{x:1,z:0},1/60);
+ assert.equal(a.swimming,true);assert.equal(a.diving,false);assert.equal(a.moveState,'swimming');
+ assert.ok(a.y>-.2&&a.y<.2);assert.ok(Math.hypot(a.vx,a.vz)<4);
+ step(s,{x:0,z:1,slide:true},1/60);
+ assert.equal(a.swimming,true);assert.equal(a.diving,true);assert.equal(a.moveState,'diving');
+ assert.ok(a.y<-.2);
+ a.x=23.8;a.z=3;
+ step(s,{x:0,z:0},1/60);
+ assert.equal(a.swimming,false);assert.equal(a.diving,false);assert.equal(a.moveState,'idle');
+ assert.ok(Math.abs(a.y)<.8);
+});
