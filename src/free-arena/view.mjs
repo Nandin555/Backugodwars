@@ -88,7 +88,7 @@ function createWeather(scene,mobile){
  const count=mobile?150:360,positions=new Float32Array(count*3),seed=seeded(904);
  for(let i=0;i<count;i++){positions[i*3]=(seed()-.5)*34;positions[i*3+1]=seed()*18;positions[i*3+2]=(seed()-.5)*34;}
  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(positions,3));
- const material=new T.PointsMaterial({color:0xeaf7ff,size:mobile?.075:.095,transparent:true,opacity:.68,depthWrite:false,sizeAttenuation:true});
+ const material=new T.PointsMaterial({color:0xeaf7ff,size:mobile ? .075 : .095,transparent:true,opacity:.68,depthWrite:false,sizeAttenuation:true});
  const points=new T.Points(geometry,material);points.frustumCulled=false;points.visible=false;scene.add(points);
  return {points,positions,count,mode:'clear'};
 }
