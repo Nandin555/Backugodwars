@@ -67,13 +67,20 @@ async function run(){
   await old.locator('#exit').click();await old.locator('#menu').waitFor({state:'visible'});
   await old.locator('#freeArenaBtn').click();await old.waitForURL('**/free-arena.html?hero=*');
   await old.locator('#hero option').first().waitFor({state:'attached'});
+  await old.locator('#pc-settings > summary').click();
+  await old.locator('[data-bind="forward"]').click();await old.keyboard.press('KeyI');
+  assert.equal((await old.locator('[data-bind="forward"]').textContent()).trim(),'I');
+  await old.locator('#mouseSensitivity').evaluate(el=>{el.value='125';el.dispatchEvent(new Event('input',{bubbles:true}));});
+  assert.equal(await old.locator('#mouseSensitivityValue').textContent(),'125%');
+  await old.locator('#sprintMode').selectOption('toggle');
   await old.selectOption('#quality','medium');await old.locator('#start').click();
   await old.waitForFunction(()=>document.getElementById('game').dataset.graphics==='medium',{},{timeout:45000});
-  await old.keyboard.down('ShiftLeft');await old.keyboard.down('KeyW');await old.waitForTimeout(600);await old.keyboard.up('KeyW');await old.keyboard.up('ShiftLeft');
+  await old.keyboard.down('ShiftLeft');await old.keyboard.down('KeyI');await old.waitForTimeout(600);await old.keyboard.up('KeyI');await old.keyboard.up('ShiftLeft');
   await old.keyboard.press('KeyR');await old.waitForTimeout(1400);
   await old.screenshot({path:'pulse-arena-desktop.png'});
   assert.deepEqual(legacyErrors,[]);
-  console.log('PASS: online menu opens and closes, classic career 2D/3D starts and exits, desktop shooter sprint and reload');
+  assert.equal(await old.locator('#stamina').count(),1);
+  console.log('PASS: online menu opens and closes, classic career 2D/3D starts and exits, custom PC controls, stamina HUD and sprint');
   await desktop.close();
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 }

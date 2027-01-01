@@ -20,7 +20,7 @@ function bench(g,x,z){
 }
 function streetLamp(g,x,z){const pole=mat(0x344a58,.42,.48),light=glow(0xffd99a,.85);cyl(g,pole,x,1.75,z,.075,3.5,.075);cyl(g,pole,x+.42,3.42,z,.055,.9,.055).rotation.z=Math.PI/2;box(g,pole,x+.82,3.34,z,.8,.12,.30);ell(g,light,x+.82,3.20,z,.24,.12,.24);}
 function shrub(g,x,z,rng){const m=mat(0x477d59,.96,0,0,'fabric');for(let i=0;i<4;i++){const a=i*1.57,s=.35+rng()*.18;ell(g,m,x+Math.cos(a)*.35,.32+(i%2)*.08,z+Math.sin(a)*.32,s,.38,s);}}
-function fence(g,x,z,w){const rail=mat(0x526a72,.62,.25);for(let xx=-w/2;xx<=w/2+.01;xx+=1.5)cyl(g,rail,x+xx,.72,z,.045,1.4,.045);box(g,rail,x,.42,z,w,.07,.07);box(g,rail,x,1.12,z,w,.07,.07);}
+function fence(g,x,z,w,rotation=0){const part=group(g,x,0,z),rail=mat(0x526a72,.62,.25);part.rotation.y=rotation;for(let xx=-w/2;xx<=w/2+.01;xx+=1.5)cyl(part,rail,xx,.72,0,.045,1.4,.045);box(part,rail,0,.42,0,w,.07,.07);box(part,rail,0,1.12,0,w,.07,.07);}
 function walkwayMesh(g,b){const part=group(g,b.x,b.base||0,b.z),m=mat(0x536b78,.72,.2);part.rotation.y=(b.rotation||0)*Math.PI/2;if(b.type==='floor')box(part,m,0,b.h/2,0,b.w,b.h,b.d);else{const len=Math.hypot(b.h,b.d),panel=box(part,m,0,b.h/2,0,b.w,.18,len);panel.rotation.x=-Math.atan2(b.h,b.d);for(const x of [-b.w/2+.08,b.w/2-.08]){const rail=box(part,mat(0x647f8d,.6,.2),x,b.h/2+.12,0,.12,.15,len);rail.rotation.x=-Math.atan2(b.h,b.d);}}return part;}
 function tree(g,x,z,rng){
  const trunk=cyl(g,wood,x,1.35,z,.24,2.7,.11);trunk.rotation.z=(rng()-.5)*.1;
@@ -74,18 +74,18 @@ function makeEmitter(model){
  return g;
 }
 function animateRig(m,a,dt,now){
- const speed=Math.hypot(a.vx,a.vz),run=clamp(speed/8,0,1),phase=a.walk*4.3*motionStyle(a.kind).stride,air=!a.grounded,pulse=a.lastPulse>0;
+ const speed=Math.hypot(a.vx,a.vz),run=clamp(speed/(a.sprinting?7.6:4.6),0,1),phase=a.walk*4.3*motionStyle(a.kind).stride*(a.sprinting?1.12:1),air=!a.grounded,pulse=a.lastPulse>0;
  const t=damping(dt,17),blend=(o,k,v)=>o[k]+=(v-o[k])*t;
  m.root.position.set(a.x,a.y,a.z);
  const yaw=m.root.rotation.y+shortestAngle(m.root.rotation.y,a.yaw)*damping(dt,19);m.root.rotation.y=yaw;
- blend(m.body.rotation,'z',a.defeated?-1.43:a.flash>0?.07*Math.sin(now*24):0);blend(m.body.rotation,'x',a.aiming?-.10:a.sprinting?-.07:0);
+ blend(m.body.rotation,'z',a.defeated?-1.43:a.flash>0?.07*Math.sin(now*24):0);blend(m.body.rotation,'x',a.aiming?-.10:a.sprinting?-.16:-.035*run);
  blend(m.body.position,'y',a.defeated?.45:air?.04:-.06*run+Math.sin(phase*2)*.025*run);
- blend(m.pivot.rotation,'x',air?-.13:run*.13);blend(m.pivot.rotation,'y',Math.sin(phase)*.08*run);
- for(let i=0;i<2;i++){const sign=i===0?-1:1,[shoulder,elbow]=m.arms[i],[hip,knee,foot]=m.legs[i],wave=Math.sin(phase+Math.PI*i);
-  blend(shoulder.rotation,'x',a.defeated?-.4:i===1?(pulse?-1.6:a.aiming?-1.15:-.75):a.aiming?-.95:air?-.55:-wave*.55*run-.22);
+ blend(m.pivot.rotation,'x',air?-.13:run*(a.sprinting?.18:.13));blend(m.pivot.rotation,'y',Math.sin(phase)*.08*run);
+ for(let i=0;i<2;i++){const sign=i===0?-1:1,[shoulder,elbow]=m.arms[i],[hip,knee,foot]=m.legs[i],wave=Math.sin(phase+Math.PI*i),swing=a.sprinting?.82:.55;
+  blend(shoulder.rotation,'x',a.defeated?-.4:i===1?(pulse?-1.6:a.aiming?-1.15:-.75):a.aiming?-.95:air?-.55:-wave*swing*run-.22);
   blend(shoulder.rotation,'z',sign*(a.defeated?.40:.13));blend(elbow.rotation,'x',i===1?(pulse?-.19:a.aiming?-.55:-.75):a.aiming?-.62:-.55-.25*run);
-  blend(hip.rotation,'x',a.defeated?.16:air?(i===0?-.40:.27):wave*.55*run);
-  blend(knee.rotation,'x',a.defeated?.28:air?.62:Math.max(0,-wave)*.73*run+.06);blend(foot.rotation,'x',-(hip.rotation.x+knee.rotation.x)*.25);
+  blend(hip.rotation,'x',a.defeated?.16:air?(i===0?-.40:.27):wave*(a.sprinting?.78:.55)*run);
+  blend(knee.rotation,'x',a.defeated?.28:air?.62:Math.max(0,-wave)*(a.sprinting?1:.73)*run+.06);blend(foot.rotation,'x',-(hip.rotation.x+knee.rotation.x)*.25);
  }
  const blink=(now+(m.def.height||0))%4.7;for(const l of m.lids)blend(l.scale,'y',Math.max(.001,blink<.14?.044*Math.sin(blink/.14*Math.PI):.001));
  if(m.aura)m.aura.visible=a.kind==='goldenBacku'&&!a.defeated;
@@ -128,7 +128,8 @@ export class ArenaView{
   for(const [x,z] of [[-3,-8],[11,13],[-11,24]])bench(g,x,z);
   for(const [x,z] of [[-24,-8],[-10,-16],[4,-14],[23,4],[-24,8]])streetLamp(g,x,z);
   for(const [x,z] of [[-24,14],[-20,18],[-12,22],[-7,20],[23,19],[26,11],[21,-22],[-22,-22]])shrub(g,x,z,R);
-  fence(g,17,7.7,16);fence(g,17,24.3,16);fence(g,8.7,16,16.6);fence(g,25.3,16,16.6);
+  fence(g,17,7.7,16);fence(g,17,24.3,16);
+  fence(g,8.7,10.1,4.8,Math.PI/2);fence(g,8.7,21.9,4.8,Math.PI/2);fence(g,25.3,16,16.6,Math.PI/2);
   for(const x of [-7.6,-2.4])box(g,white,x,.12,-7,.12,.18,59);
   for(const z of [-9.4,-4.6])box(g,white,-5,.12,z,59,.18,.12);
   for(let z=-27;z<27;z+=5)box(g,mat(0xe2d9b8,.8),-5,.06,z,.12,.035,2.0);
@@ -139,7 +140,7 @@ export class ArenaView{
    for(let j=0;j<rings;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+n+1;idx.push(a,a+1,b,b,a+1,b+1);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();return g;
   });
   mesh(g,hillGeometry,mat(0x7eaf82,.96),HILL.x,0,HILL.z);
-  for(const z of [-3,3]){box(g,beam,7,1.5,z,1.4,3,1.4);box(g,stone,7,2.96,z,1.65,.14,1.65);}
+  for(const z of [-3,3])for(const x of [5.3,8.7]){box(g,beam,x,1.5,z,.5,3,.9);box(g,stone,x,2.96,z,.7,.14,1.05);}
   for(const x of [-8,8,22,-22]){cyl(g,beam,x,.15,-4,.27,.3);cyl(g,beam,x,1.55,-4,.055,2.9);box(g,beam,x,3.02,-4,.6,.12,.50);box(g,cyan,x,2.92,-4,.45,.07,.38);}
   for(let i=0;i<30;i++){const x=R()*56-28,z=R()*56-28;if(Math.abs(x+5)<3||Math.abs(z+7)<3)continue;ell(g,mat(0x98b18c,.95),x,.07,z,.30+R()*.16,.09,.24);}
   // Layered grassy terrain beyond the arena boundary for natural depth.
