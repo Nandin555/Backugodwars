@@ -1,4 +1,5 @@
 import {ArenaView} from './view.mjs';
+import {ISLAND_REGIONS,ISLAND_POIS} from './island-world.mjs';
 import {CHARACTERS} from '../three-d/characters.mjs';
 import {HEROES,DIFFICULTIES,adaptSkill,unlocked,readProfile,readHistory,makeMatch,step,drainEvents,saveResult,zoneRadius,LIMIT,HOUSES,TREES,clamp,lineOfSight} from './core.mjs';
 const $=id=>document.getElementById(id),game=$('game'),canvas=$('world'),audio=globalThis.ArenaAudio;
@@ -146,16 +147,38 @@ function input(dt){
 }
 const mapCanvas=$('minimap'),ctx=mapCanvas.getContext('2d');
 function minimap(s){
- const w=mapCanvas.width,scale=w/(LIMIT*2),p=x=>(x+LIMIT)*scale;ctx.fillStyle='#3d7869';ctx.fillRect(0,0,w,w);
- ctx.fillStyle='#8099a0';ctx.fillRect(0,p(-9.5),w,5*scale);ctx.fillRect(p(-7.4),0,4.8*scale,w);
- ctx.fillStyle='#4b929d';ctx.fillRect(p(8.5),p(7.5),17*scale,17*scale);
- for(const h of HOUSES){ctx.fillStyle='#edc68d';ctx.fillRect(p(h.x-h.w/2),p(h.z-h.d/2),h.w*scale,h.d*scale);}
- for(const [x,z] of TREES){ctx.fillStyle='#245a45';ctx.beginPath();ctx.arc(p(x),p(z),2.5,0,Math.PI*2);ctx.fill();}
-  for(const c of s.crates)if(!c.open){ctx.fillStyle='#ffd676';ctx.fillRect(p(c.x)-2,p(c.z)-2,4,4);}
+ const w=mapCanvas.width,scale=w/(LIMIT*2),p=(x,z)=>({x:(x+LIMIT)*scale,y:(z+LIMIT)*scale});
+ ctx.clearRect(0,0,w,w);
+ ctx.fillStyle='#477b68';ctx.fillRect(0,0,w,w);
+ // Region overlays use the same centres and radii as the island world.
+ const regionColors={highlands:'#b8d4d5',works:'#778b99',wildwood:'#315e47',coast:'#d7c18e',meadow:'#8eae69',town:'#a4a9a2'};
+ for(const region of ISLAND_REGIONS){
+  const q=p(region.x,region.z);ctx.beginPath();ctx.arc(q.x,q.y,region.radius*scale,0,Math.PI*2);
+  ctx.fillStyle=regionColors[region.id]||'#789b7d';ctx.globalAlpha=.48;ctx.fill();ctx.globalAlpha=1;
+ }
+ // Existing central roads, plotted in world coordinates.
+ ctx.strokeStyle='#87949a';ctx.lineWidth=Math.max(3,4.8*scale);ctx.lineCap='round';
+ ctx.beginPath();let a=p(-29.5,-7),b=p(29.5,-7);ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+ a=p(-5,-29);b=p(-5,29);ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+ // POIs are projected from the same coordinates used by the 3D island.
+ for(const poi of ISLAND_POIS){
+  const q=p(poi.x,poi.z);ctx.fillStyle='#f4edcf';ctx.strokeStyle='#263b42';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.arc(q.x,q.y,4.1,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.lineWidth=2.5;ctx.strokeStyle='#233b3c';
+  ctx.strokeText(poi.name,q.x,q.y-6);ctx.fillStyle='#fff7df';ctx.fillText(poi.name,q.x,q.y-6);
+ }
+ for(const h of HOUSES){
+  const q=p(h.x-h.w/2,h.z-h.d/2);ctx.fillStyle='#eac995';ctx.fillRect(q.x,q.y,h.w*scale,h.d*scale);
+ }
+ for(const [x,z] of TREES){const q=p(x,z);ctx.fillStyle='#214d3c';ctx.beginPath();ctx.arc(q.x,q.y,2.2,0,Math.PI*2);ctx.fill();}
+ for(const c of s.crates)if(!c.open){const q=p(c.x,c.z);ctx.fillStyle='#ffd676';ctx.fillRect(q.x-2,q.y-2,4,4);}
  ctx.save();ctx.fillStyle='#14526966';ctx.beginPath();ctx.rect(0,0,w,w);ctx.arc(w/2,w/2,s.zone*scale,0,Math.PI*2,true);ctx.fill('evenodd');ctx.restore();
  ctx.strokeStyle='#f4ebbd';ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(w/2,w/2,zoneRadius(Math.min(180,s.elapsed+30))*scale,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
  ctx.strokeStyle='#bafff1';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(w/2,w/2,s.zone*scale,0,Math.PI*2);ctx.stroke();
- for(const [a,c] of [[s.player,'#ffffff'],[s.cpu,'#ffac80']]){ctx.fillStyle=c;ctx.beginPath();ctx.arc(p(a.x),p(a.z),4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#0e2b3c';ctx.stroke();}
+ for(const [actor,color] of [[s.player,'#ffffff'],[s.cpu,'#ffac80']]){
+  const q=p(actor.x,actor.z);ctx.fillStyle=color;ctx.beginPath();ctx.arc(q.x,q.y,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#0e2b3c';ctx.stroke();
+  if(actor===s.player){ctx.strokeStyle='#ffffff';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(q.x+Math.sin(actor.yaw)*10,q.y+Math.cos(actor.yaw)*10);ctx.stroke();}
+ }
 }
 function updateHud(){
  if(!match)return;const a=match.player,b=match.cpu,secs=Math.max(0,Math.ceil(180-match.elapsed));
