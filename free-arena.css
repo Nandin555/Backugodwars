@@ -34,3 +34,29 @@
 .mobile-controls #slide{background:linear-gradient(145deg,#2c6570,#193b4b);border:1px solid #a4e8d1a8;box-shadow:0 5px 16px #071a2780,inset 0 1px #d7fff34a}
 
 #map-wrap.expanded{z-index:19;left:50%;top:50%;width:min(78vw,78vh,760px);transform:translate(-50%,-50%);padding:12px;background:#0a1b28f2;border-color:#d5fff0a0;box-shadow:0 0 0 100vmax #03111bd1,0 24px 90px #000b}#map-wrap.expanded span{display:block;padding:8px 2px 2px;font-size:11px}#map-wrap.expanded canvas{cursor:crosshair}#map-toggle[aria-pressed=true]{background:#76b8a8;color:#10242c}
+/* iPhone landscape: keep the playfield clear and controls thumb-friendly. */
+@media (pointer:coarse) and (orientation:landscape) and (max-width:950px){
+  #hud{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));gap:5px}
+  .fighter{max-width:clamp(112px,22vw,220px);padding:6px 8px}
+  .clock{min-width:66px}
+  #joystick{width:clamp(104px,16vw,132px);height:clamp(104px,16vw,132px);left:max(14px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom))}
+  .sprint{left:max(18px,env(safe-area-inset-left));bottom:calc(clamp(104px,16vw,132px) + 18px)}
+  #right-controls{right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));grid-template-columns:repeat(2,clamp(48px,7vw,58px));gap:6px}
+  #right-controls .action{height:46px}
+  .inventory{bottom:max(8px,env(safe-area-inset-bottom));gap:4px}
+  .energy-card{min-width:90px;padding:6px}
+  .inventory-slots>button{min-width:42px}
+  #map-wrap{left:max(10px,env(safe-area-inset-left));width:clamp(76px,10vw,100px)}
+  .top-actions{right:max(10px,env(safe-area-inset-right))}
+}
+/* iPhone portrait menus remain scrollable; gameplay controls stay compact if orientation is not changed. */
+@media (pointer:coarse) and (orientation:portrait) and (max-width:600px){
+  .nav{padding-top:max(12px,env(safe-area-inset-top))}
+  .home{padding-bottom:max(22px,env(safe-area-inset-bottom))}
+  .setup{border-radius:16px}
+  .setup select,.setup button{min-height:48px}
+  .touch-settings input{min-height:28px}
+  #hud{gap:4px}
+  .fighter{padding:5px 6px}
+  .clock{min-width:60px}
+}
