@@ -184,13 +184,13 @@ function updateHud(){
  if(!match)return;const a=match.player,b=match.cpu,secs=Math.max(0,Math.ceil(180-match.elapsed));
  $('time').textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');$('hp').style.width=clamp(a.hp,0,100)+'%';$('shield').style.width=a.shield*2+'%';$('cpuHp').style.width=clamp(b.hp,0,100)+'%';$('cpuShield').style.width=b.shield*2+'%';
  $('heroVitals').textContent=Math.ceil(a.hp)+' HP'+(a.shield?' · '+Math.ceil(a.shield)+' Schild':'');$('cpuVitals').textContent=Math.ceil(b.hp)+' HP'+(b.shield?' · '+Math.ceil(b.shield)+' Schild':'');
- $('stamina').style.width=clamp(a.stamina,0,100)+'%';$('staminaLabel').textContent=(a.sprinting?'SPRINT':a.sliding?'SLIDE':a.crouching?'CROUCH':'AUSDAUER')+' · '+Math.round(a.stamina)+'%';game.dataset.movementState=a.moveState;game.dataset.playerSliding=String(!!a.sliding);game.dataset.playerSpeed=Math.hypot(a.vx,a.vz).toFixed(2);
+ $('stamina').style.width=clamp(a.stamina,0,100)+'%';$('staminaLabel').textContent=(a.diving?'TAUCHEN':a.swimming?'SCHWIMMEN':a.sprinting?'SPRINT':a.sliding?'SLIDE':a.crouching?'CROUCH':'AUSDAUER')+' · '+Math.round(a.stamina)+'%';$('slide').querySelector('small').textContent=a.swimming?'Tauchen':'Slide';$('slide').setAttribute('aria-label',a.swimming?'Tauchen':'Rutschen');game.dataset.movementState=a.moveState;game.dataset.playerSliding=String(!!a.sliding);game.dataset.playerSpeed=Math.hypot(a.vx,a.vz).toFixed(2);
  $('zoneStatus').textContent=Math.hypot(a.x,a.z)>match.zone?'AUSSERHALB DER ZONE':match.elapsed<35?'ZONE STABIL':match.elapsed<165?'ZONE SCHRUMPFT':'FINALE ZONE';
  $('energyCount').textContent=a.charging>0?'…':a.charge+'/6';$('reload').disabled=a.charge===6||a.charging>0;$('reload-touch').disabled=a.charge===6||a.charging>0;$('reload').textContent=a.charging>0?'Lädt …':'Nachladen · '+keyName(pcSettings.bindings.reload);
  [...$('battery').children].forEach((e,i)=>e.classList.toggle('empty',i>=a.charge));
  for(const k of ['heal','shield','boost']){$(k+'Count').textContent=a.inventory[k];document.querySelector('[data-item="'+k+'"]').disabled=!a.inventory[k];}
  const c=match.crates.find(c=>!c.open&&Math.hypot(a.x-c.x,a.z-c.z)<2.4),p=match.pickups.find(p=>p.active&&Math.hypot(a.x-p.x,a.z-p.z)<1.9);
- $('nearby').textContent=c?keyName(pcSettings.bindings.interact)+' · Versorgungskiste öffnen':p?keyName(pcSettings.bindings.interact)+' · Gegenstand sammeln':'';
+ $('nearby').textContent=c?keyName(pcSettings.bindings.interact)+' · Versorgungskiste öffnen':p?keyName(pcSettings.bindings.interact)+' · Gegenstand sammeln':a.swimming?(a.diving?'Tauchen · loslassen zum Auftauchen':'Ctrl halten · Tauchen') :'';
  $('crosshair').classList.toggle('aiming',aim||mouseAim||padAim);$('crosshair').classList.toggle('hit',match.cpu.flash>0);
  const marker=$('enemy-marker'),projected=view?.projectActor?.(b),visible=projected?.visible&&lineOfSight(match,a,b)&&!b.defeated;
  marker.hidden=!visible;if(visible){marker.style.left=projected.x+'px';marker.style.top=projected.y+'px';$('enemy-marker-name').textContent=CHARACTERS[b.kind].name;$('enemy-marker-hp').style.width=clamp(b.hp,0,100)+'%';}
