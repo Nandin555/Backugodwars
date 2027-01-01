@@ -42,7 +42,7 @@ const randKind=(r)=>['heal','shield','charge','boost'][Math.floor(r()*4)];
 export function makeMatch({hero='backu',opponent,difficulty='adaptive',history=[],seed=Date.now(),id=String(seed)}={}){
  const random=rng(seed),player=HEROES.includes(hero)?hero:'backu',choices=HEROES.filter(x=>x!==player);
  const other=choices.includes(opponent)?opponent:choices[Math.floor(random()*choices.length)];
- const make=(kind,x,z,yaw)=>({kind,x,z,y:0,vy:0,yaw,vx:0,vz:0,hp:100,shield:0,charge:6,charging:0,inventory:{heal:0,shield:0,boost:0},boost:0,stamina:100,sprintRegenDelay:0,cool:0,flash:0,tags:0,pulses:0,collected:0,itemsUsed:0,grounded:true,walk:0,stepDistance:0,lastPulse:0,aiming:false,sprinting:false,sliding:false,slideTime:0,slideWasHeld:false,slideDirX:0,slideDirZ:1,mantling:false,mantleTime:0,mantleDuration:.5,mantleFromX:0,mantleFromZ:0,mantleFromY:0,mantleTargetX:0,mantleTargetZ:0,mantleTargetY:0,mantleArc:0,hurdling:false,hurdleTime:0,landing:0,moveState:'idle',defeated:false});
+ const make=(kind,x,z,yaw)=>({kind,x,z,y:0,vy:0,yaw,vx:0,vz:0,hp:100,shield:0,charge:6,charging:0,inventory:{heal:0,shield:0,boost:0},boost:0,stamina:100,sprintRegenDelay:0,cool:0,flash:0,tags:0,pulses:0,collected:0,itemsUsed:0,grounded:true,walk:0,stepDistance:0,lastPulse:0,aiming:false,sprinting:false,sliding:false,slideTime:0,slideWasHeld:false,slideTriggered:false,slideDirX:0,slideDirZ:1,mantling:false,mantleTime:0,mantleDuration:.5,mantleFromX:0,mantleFromZ:0,mantleFromY:0,mantleTargetX:0,mantleTargetZ:0,mantleTargetY:0,mantleArc:0,hurdling:false,hurdleTime:0,landing:0,moveState:'idle',defeated:false});
  return {id,random,elapsed:0,finished:false,result:null,skill:difficulty==='adaptive'?adaptSkill(history):(DIFFICULTIES[difficulty]??.43),difficulty,
   player:make(player,-10,0,Math.PI/2),cpu:make(other,10,0,-Math.PI/2),pickups:PICKUP_PLAN.map(([x,z,kind],i)=>({id:'p'+i,x,z,kind,active:true})),
   crates:CRATE_PLAN.map(([x,z],i)=>({id:'c'+i,x,z,kind:randKind(random),open:false})),pulses:[],events:[],zone:28,
@@ -128,17 +128,17 @@ function move(s,a,input,dt){
   if(obstacle){
    const height=obstacle.base+obstacle.h-a.y;
    if(height>.18&&height<=1.12){a.hurdling=true;a.hurdleTime=.46;a.vy=8.15;a.grounded=false;emit(s,'hurdle',a);}
-   else if(beginMantle(s,a,obstacle,ix,iz)){a.slideWasHeld=!!input.slide;updateMantle(s,a,dt);updateMovementState(a);return;}
+   else if(beginMantle(s,a,obstacle,ix,iz)){a.slideTriggered=!!input.slide;updateMantle(s,a,dt);updateMovementState(a);return;}
    else{a.vy=a.sprinting||input.sprint?8.25:7.35;a.grounded=false;emit(s,'jump',a);}
   }else{a.vy=a.sprinting||input.sprint?8.25:7.35;a.grounded=false;emit(s,'jump',a);}
  }
  const currentSpeed=Math.hypot(a.vx,a.vz);
- if(input.slide&&!a.slideWasHeld&&a.grounded&&!a.sliding&&currentSpeed>=3.0){
-  a.sliding=true;a.slideTime=0;
+ if(!input.slide)a.slideTriggered=false;
+ if(input.slide&&!a.slideTriggered&&a.grounded&&!a.sliding&&currentSpeed>=3.0){
+  a.sliding=true;a.slideTime=0;a.slideTriggered=true;
   const inv=currentSpeed>0.1?1/currentSpeed:1;a.slideDirX=a.vx*inv;a.slideDirZ=a.vz*inv;
   emit(s,'slide',a,{phase:'start'});
  }
- a.slideWasHeld=!!input.slide;
  if(a.sliding&&input.sprint&&!input.slide){a.sliding=false;emit(s,'slide',a,{phase:'end'});}
  let wantsSprint=false;
  if(a.sliding){
