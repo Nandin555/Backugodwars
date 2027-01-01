@@ -17,7 +17,7 @@ export function createIslandFoliage(root){
    marker,
    '#ifdef USE_INSTANCING',
    '  float phase=instanceMatrix[3].x*.31+instanceMatrix[3].z*.27;',
-   '  float heightMask=max(0.0,position.y+.41);',
+   '  float heightMask=max(0.0,position.y);',
    '  transformed.x+=sin(uPulseTime*1.35+phase)*.105*heightMask;',
    '  transformed.z+=cos(uPulseTime*1.05+phase*.83)*.035*heightMask;',
    '#endif'
