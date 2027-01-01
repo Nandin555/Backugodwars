@@ -29,11 +29,12 @@ async function run(){
   assert.equal(await page.locator('#opponent option[value="lorenzo"]').count(),0);
   await page.selectOption('#quality','low');await page.selectOption('#difficulty','beginner');
   await page.locator('#start').click();
-  await page.waitForFunction(()=>document.getElementById('game').dataset.graphics==='low'&&document.getElementById('game').dataset.cpuModelReady==='true',{},{timeout:45000});
-  await page.locator('#minimap').click({position:{x:90,y:90}});
+  await page.waitForFunction(()=>document.getElementById('game').dataset.graphics==='low',{},{timeout:45000});
+  await page.locator('#minimap').click({position:{x:90,y:90},timeout:5000});
   await page.waitForFunction(()=>document.querySelector('#map-wrap span').textContent.startsWith('WEGPUNKT'));
-  await page.locator('#minimap').click({position:{x:90,y:90}});
+  await page.locator('#minimap').click({position:{x:90,y:90},timeout:5000});
   await page.waitForFunction(()=>document.querySelector('#map-wrap span').textContent.startsWith('INSELKARTE'));
+  await page.waitForFunction(()=>document.getElementById('game').dataset.cpuModelReady==='true',{},{timeout:45000});
   assert.match(await page.locator('#heroName').textContent(),/lorenzo/i);
   assert.match(await page.locator('#cpuName').textContent(),/Backu/i);
   await page.waitForFunction(()=>{const e=document.getElementById('enemy-marker');return e&&!e.hidden&&e.getBoundingClientRect().width>40;},{},{timeout:12000});
