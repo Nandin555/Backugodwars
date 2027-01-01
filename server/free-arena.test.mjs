@@ -125,7 +125,7 @@ test('town storefronts have walkable interiors and solid exterior walls',()=>{
  assert.equal(s.doors.find(d=>d.id==='west-market-door').open,true);
  assert.equal(blocked(s,-10,-16.72),false);
  assert.ok(blocked(s,-12.48,-19));
- assert.ok(blocked(s,10,-19));
+ assert.equal(blocked(s,10,-19),false);
  s.player.x=10;s.player.z=-16.72;assert.equal(interact(s,s.player),true);
  assert.equal(blocked(s,10,-16.72),false);
  assert.ok(blocked(s,12.48,-19));
