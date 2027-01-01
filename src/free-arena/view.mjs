@@ -103,7 +103,7 @@ function animateRig(m,a,dt,now){
  constructor(canvas,quality='medium'){
   this.renderer=new T.WebGLRenderer({canvas,antialias:quality!=='low',alpha:false,powerPreference:'high-performance'});
   this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.22;
-  this.scene=new T.Scene();this.scene.background=new T.Color(0x86b7c5);this.scene.fog=new T.Fog(0x86b7c5,48,118);
+  this.scene=new T.Scene();this.scene.background=new T.Color(0x86b7c5);this.scene.fog=new T.Fog(0x86b7c5,48,118);this.daySky=new T.Color(0x86b7c5);this.nightSky=new T.Color(0x14253d);this.dayFog=new T.Color(0x86b7c5);this.nightFog=new T.Color(0x1b2c43);
   this.camera=new T.PerspectiveCamera(65,1,.1,130);this.camera.position.set(-23,5,17);
   this.hemi=new T.HemisphereLight(0xe8f7ff,0x748c65,2.35);this.scene.add(this.hemi);
   this.sun=new T.DirectionalLight(0xffe0ac,3.35);this.sun.position.set(-22,35,22);this.scene.add(this.sun,this.sun.target);
@@ -191,6 +191,12 @@ function animateRig(m,a,dt,now){
   }
   this.camera.position.lerp(this.camGoal,damping(dt,a.sliding?22:20));const desiredFov=zoom?58:a.sprinting?69:65;this.camera.fov+=(desiredFov-this.camera.fov)*damping(dt,8);this.camera.updateProjectionMatrix();this.camLook.set(a.x+sy*20,a.y+(a.swimming?(a.diving?.55:1.0):a.sliding?.98:1.35)+pitch*10,a.z+cy*20);this.camera.lookAt(this.camLook);this.camera.updateMatrixWorld(true);
   updateIslandWater(this.islandWater,now);
+  // A lightweight, continuous day cycle changes the sun, sky and fog together.
+  const daylight=.25+.75*(.5+.5*Math.sin(now*.035));
+  this.sun.position.set(Math.cos(now*.035)*34,8+daylight*38,Math.sin(now*.035)*34);
+  this.sun.intensity=.35+daylight*2.9;this.hemi.intensity=.65+daylight*1.65;
+  this.scene.background.copy(this.nightSky).lerp(this.daySky,daylight);
+  this.scene.fog.color.copy(this.nightFog).lerp(this.dayFog,daylight);
   this.renderer.render(this.scene,this.camera);
  }
 }
