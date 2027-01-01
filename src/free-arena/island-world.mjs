@@ -17,7 +17,9 @@ export const ISLAND_POIS = Object.freeze([
   {id:'old-forest-pond',name:'Old Forest Pond',region:'wildwood',x:-22,z:4},
   {id:'azure-pier',name:'Azure Pier',region:'coast',x:23,z:3},
   {id:'sunmeadow-farm',name:'Sunmeadow Farm',region:'meadow',x:-2,z:23},
-  {id:'central-quarter',name:'Central Quarter',region:'town',x:0,z:-2}
+  {id:'central-quarter',name:'Central Quarter',region:'town',x:0,z:-2},
+  {id:'west-market',name:'West Market',region:'town',x:-10,z:-19},
+  {id:'east-market',name:'East Market',region:'town',x:10,z:-19}
 ]);
 
 const makeMat=(color,rough=.9,metal=0)=>mat(color,rough,metal);
