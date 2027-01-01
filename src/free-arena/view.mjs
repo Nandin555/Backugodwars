@@ -20,7 +20,7 @@ function bench(g,x,z){
 }
 function streetLamp(g,x,z){const pole=mat(0x344a58,.42,.48),light=glow(0xffd99a,.85);cyl(g,pole,x,1.75,z,.075,3.5,.075);cyl(g,pole,x+.42,3.42,z,.055,.9,.055).rotation.z=Math.PI/2;box(g,pole,x+.82,3.34,z,.8,.12,.30);ell(g,light,x+.82,3.20,z,.24,.12,.24);}
 function shrub(g,x,z,rng){const m=mat(0x477d59,.96,0,0,'fabric');for(let i=0;i<4;i++){const a=i*1.57,s=.35+rng()*.18;ell(g,m,x+Math.cos(a)*.35,.32+(i%2)*.08,z+Math.sin(a)*.32,s,.38,s);}}
-function fence(g,x,z,w,rotation=0){const part=group(g,x,0,z),rail=mat(0x526a72,.62,.25);part.rotation.y=rotation;for(let xx=-w/2;xx<=w/2+.01;xx+=1.5)cyl(part,rail,xx,.72,0,.045,1.4,.045);box(part,rail,0,.42,0,w,.07,.07);box(part,rail,0,1.12,0,w,.07,.07);}
+function fence(g,x,z,w,rotation=0){const part=group(g,x,0,z),rail=mat(0x526a72,.62,.25);part.rotation.y=rotation;for(let xx=-w/2;xx<=w/2+.01;xx+=1.5)cyl(part,rail,xx,.9,0,.045,1.8,.045);box(part,rail,0,.55,0,w,.07,.07);box(part,rail,0,1.55,0,w,.07,.07);}
 function walkwayMesh(g,b){const part=group(g,b.x,b.base||0,b.z),m=mat(0x536b78,.72,.2);part.rotation.y=(b.rotation||0)*Math.PI/2;if(b.type==='floor')box(part,m,0,b.h/2,0,b.w,b.h,b.d);else{const len=Math.hypot(b.h,b.d),panel=box(part,m,0,b.h/2,0,b.w,.18,len);panel.rotation.x=-Math.atan2(b.h,b.d);for(const x of [-b.w/2+.08,b.w/2-.08]){const rail=box(part,mat(0x647f8d,.6,.2),x,b.h/2+.12,0,.12,.15,len);rail.rotation.x=-Math.atan2(b.h,b.d);}}return part;}
 function tree(g,x,z,rng){
  const trunk=cyl(g,wood,x,1.35,z,.24,2.7,.11);trunk.rotation.z=(rng()-.5)*.1;
