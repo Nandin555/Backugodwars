@@ -77,7 +77,7 @@ export function blocked(s,x,z,y=0,r=.36){
 }
 function move(s,a,input,dt){
  const size=Math.hypot(input.x||0,input.z||0),scale=size>1?1/size:1;
- const wantsSprint=!!input.sprint&&size>.08&&a.grounded&&a.stamina>0;
+ const wantsSprint=!!input.sprint&&size>.08&&(a.grounded||a.sprinting)&&a.stamina>=12;
  const speed=(wantsSprint?7.6:4.6)*(a.boost>0?1.20:1);
  const dx=(input.x||0)*scale*speed,dz=(input.z||0)*scale*speed,t=1-Math.exp(-dt*17);
  a.vx+=(dx-a.vx)*t;a.vz+=(dz-a.vz)*t;
@@ -146,7 +146,7 @@ export function route(s,start,goal){
   for(const [dx,dz] of dirs){
    const x=u%grid+dx,z=Math.floor(u/grid)+dz;if(x<0||z<0||x>=grid||z>=grid)continue;
    const j=z*grid+x,n=point(j);if(parent[j]>=0)continue;
-   const h=height(n);if(Math.abs(h-height(p))>.86||blocked(s,n.x,n.z,h,.44))continue;
+   const h=height(n);if(Math.abs(h-height(p))>1.25||blocked(s,n.x,n.z,h,.44))continue;
    if(dx&&dz){const sideX={x:p.x+dx*size,z:p.z},sideZ={x:p.x,z:p.z+dz*size};if(blocked(s,sideX.x,sideX.z,height(sideX),.44)||blocked(s,sideZ.x,sideZ.z,height(sideZ),.44))continue;}
    parent[j]=u;queue.push(j);
   }
