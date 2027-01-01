@@ -209,8 +209,8 @@ function updateHud(){
  $('energyCount').textContent=a.charging>0?'…':a.charge+'/6';$('reload').disabled=a.charge===6||a.charging>0;$('reload-touch').disabled=a.charge===6||a.charging>0;$('reload').textContent=a.charging>0?'Lädt …':'Nachladen · '+keyName(pcSettings.bindings.reload);
  [...$('battery').children].forEach((e,i)=>e.classList.toggle('empty',i>=a.charge));
  for(const k of ['heal','shield','boost']){$(k+'Count').textContent=a.inventory[k];document.querySelector('[data-item="'+k+'"]').disabled=!a.inventory[k];}
- const c=match.crates.find(c=>!c.open&&Math.hypot(a.x-c.x,a.z-c.z)<2.4),p=match.pickups.find(p=>p.active&&Math.hypot(a.x-p.x,a.z-p.z)<1.9);
- $('nearby').textContent=c?keyName(pcSettings.bindings.interact)+' · Versorgungskiste öffnen':p?keyName(pcSettings.bindings.interact)+' · Gegenstand sammeln':a.swimming?(a.diving?'Tauchen · loslassen zum Auftauchen':'Ctrl halten · Tauchen') :'';
+ const d=match.doors.find(d=>Math.hypot(a.x-d.x,a.z-d.z)<2.4),c=match.crates.find(c=>!c.open&&Math.hypot(a.x-c.x,a.z-c.z)<2.4),p=match.pickups.find(p=>p.active&&Math.hypot(a.x-p.x,a.z-p.z)<1.9);
+ $('nearby').textContent=d?keyName(pcSettings.bindings.interact)+' · Tür '+(d.open?'schliessen':'öffnen'):c?keyName(pcSettings.bindings.interact)+' · Versorgungskiste öffnen':p?keyName(pcSettings.bindings.interact)+' · Gegenstand sammeln':a.swimming?(a.diving?'Tauchen · loslassen zum Auftauchen':'Ctrl halten · Tauchen') :'';
  $('crosshair').classList.toggle('aiming',aim||mouseAim||padAim);$('crosshair').classList.toggle('hit',match.cpu.flash>0);
  const marker=$('enemy-marker'),projected=view?.projectActor?.(b),visible=projected?.visible&&lineOfSight(match,a,b)&&!b.defeated;
  marker.hidden=!visible;if(visible){marker.style.left=projected.x+'px';marker.style.top=projected.y+'px';$('enemy-marker-name').textContent=CHARACTERS[b.kind].name;$('enemy-marker-hp').style.width=clamp(b.hp,0,100)+'%';}
