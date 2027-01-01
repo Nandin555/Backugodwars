@@ -74,22 +74,22 @@ function makeEmitter(model){
  return g;
 }
 function animateRig(m,a,dt,now){
- const speed=Math.hypot(a.vx,a.vz),run=clamp(speed/(a.sprinting?8.25:5.05),0,1),phase=a.walk*4.6*motionStyle(a.kind).stride*(a.sprinting?1.2:1),air=!a.grounded,sliding=!!a.sliding,mantling=!!a.mantling,pulse=a.lastPulse>0;
+ const speed=Math.hypot(a.vx,a.vz),run=clamp(speed/(a.sprinting?8.25:5.05),0,1),phase=a.walk*4.6*motionStyle(a.kind).stride*(a.sprinting?1.2:1),air=!a.grounded,sliding=!!a.sliding,crouching=!!a.crouching,mantling=!!a.mantling,pulse=a.lastPulse>0;
  const t=damping(dt,sliding?19:22),blend=(o,k,v)=>o[k]+=(v-o[k])*t;
  m.root.position.set(a.x,a.y,a.z);
  const yaw=m.root.rotation.y+shortestAngle(m.root.rotation.y,a.yaw)*damping(dt,22);m.root.rotation.y=yaw;
- blend(m.body.rotation,'z',a.defeated?-1.43:a.flash>0?.07*Math.sin(now*24):sliding?-.10:mantling?.06:0);
- blend(m.body.rotation,'x',a.defeated?-.3:mantling?-.28:sliding?.34:a.aiming?-.10:a.sprinting?-.20:-.035*run);
- blend(m.body.position,'y',a.defeated?.45:sliding?-.22:air?.04:-.06*run+Math.sin(phase*2)*.025*run);
- blend(m.pivot.rotation,'x',sliding?.22:air?-.13:run*(a.sprinting?.18:.13));
+ blend(m.body.rotation,'z',a.defeated?-1.43:a.flash>0?.07*Math.sin(now*24):sliding?-.10:crouching?-.05:mantling?.06:0);
+ blend(m.body.rotation,'x',a.defeated?-.3:mantling?-.28:sliding?.34:crouching?.18:a.aiming?-.10:a.sprinting?-.20:-.035*run);
+ blend(m.body.position,'y',a.defeated?.45:sliding?-.22:crouching?-.13:air?.04:-.06*run+Math.sin(phase*2)*.025*run);
+ blend(m.pivot.rotation,'x',sliding?.22:crouching?.16:air?-.13:run*(a.sprinting?.18:.13));
  blend(m.pivot.rotation,'y',Math.sin(phase)*.08*run);
  for(let i=0;i<2;i++){
   const sign=i===0?-1:1,[shoulder,elbow]=m.arms[i],[hip,knee,foot]=m.legs[i],wave=Math.sin(phase+Math.PI*i),swing=a.sprinting?.88:.58;
-  blend(shoulder.rotation,'x',a.defeated?-.4:mantling?(i===0?-1.72:-1.48):sliding?(i===0?-.92:-.58):i===1?(pulse?-1.6:a.aiming?-1.15:-.75):a.aiming?-.95:air?-.55:-wave*swing*run-.22);
+  blend(shoulder.rotation,'x',a.defeated?-.4:mantling?(i===0?-1.72:-1.48):sliding?(i===0?-.92:-.58):crouching?-.58:i===1?(pulse?-1.6:a.aiming?-1.15:-.75):a.aiming?-.95:air?-.55:-wave*swing*run-.22);
   blend(shoulder.rotation,'z',sign*(a.defeated?.40:sliding?.24:mantling?.12:.13));
-  blend(elbow.rotation,'x',mantling?-1.12:sliding?(i===0?-.88:-.58):i===1?(pulse?-.19:a.aiming?-.55:-.75):a.aiming?-.62:-.55-.25*run);
-  blend(hip.rotation,'x',a.defeated?.16:mantling?(i===0?-.58:.42):sliding?(i===0?1.05:-.68):air?(i===0?-.40:.27):wave*(a.sprinting?.84:.55)*run);
-  blend(knee.rotation,'x',a.defeated?.28:mantling?.58:sliding?(i===0?1.36:.94):air?.62:Math.max(0,-wave)*(a.sprinting?1:.73)*run+.06);
+  blend(elbow.rotation,'x',mantling?-1.12:sliding?(i===0?-.88:-.58):crouching?-.48:i===1?(pulse?-.19:a.aiming?-.55:-.75):a.aiming?-.62:-.55-.25*run);
+  blend(hip.rotation,'x',a.defeated?.16:mantling?(i===0?-.58:.42):sliding?(i===0?1.05:-.68):crouching?.48:air?(i===0?-.40:.27):wave*(a.sprinting?.84:.55)*run);
+  blend(knee.rotation,'x',a.defeated?.28:mantling?.58:sliding?(i===0?1.36:.94):crouching?.82:air?.62:Math.max(0,-wave)*(a.sprinting?1:.73)*run+.06);
   blend(foot.rotation,'x',sliding?-.28:-(hip.rotation.x+knee.rotation.x)*.25);
  }
  const blink=(now+(m.def.height||0))%4.7;for(const l of m.lids)blend(l.scale,'y',Math.max(.001,blink<.14?.044*Math.sin(blink/.14*Math.PI):.001));
