@@ -84,6 +84,27 @@ function makeEmitter(model){
  ell(g,m,0,0,0,.15,.16,.16);ring(g,cyan,0,.01,.10,.16,.06);ell(g,mat(0xa0fff2,.28,.1,.8),0,.01,.11,.075,.07,.07);
  return g;
 }
+function createWeather(scene,mobile){
+ const count=mobile?150:360,positions=new Float32Array(count*3),seed=seeded(904);
+ for(let i=0;i<count;i++){positions[i*3]=(seed()-.5)*34;positions[i*3+1]=seed()*18;positions[i*3+2]=(seed()-.5)*34;}
+ const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(positions,3));
+ const material=new T.PointsMaterial({color:0xeaf7ff,size:mobile?.075:.095,transparent:true,opacity:.68,depthWrite:false,sizeAttenuation:true});
+ const points=new T.Points(geometry,material);points.frustumCulled=false;points.visible=false;scene.add(points);
+ return {points,positions,count,mode:'clear'};
+}
+function updateWeather(weather,actor,now,dt){
+ const snow=actor.x<-14&&actor.z<-13,rain=actor.x>14&&actor.z<-13,mode=snow?'snow':rain?'rain':'clear';
+ weather.points.visible=mode!=='clear';if(mode==='clear'){weather.mode=mode;return;}
+ if(weather.mode!==mode){weather.mode=mode;weather.points.material.color.setHex(snow?0xe7f3ff:0x91b9d0);weather.points.material.opacity=snow?.72:.48;weather.points.material.size=snow?.11:.075;}
+ const p=weather.positions,fall=snow?2.0:13.5,drift=snow?.7:1.1;
+ for(let i=0;i<weather.count;i++){
+  const k=i*3;p[k]+=Math.sin(now*.7+i*.31)*dt*drift;p[k+1]-=dt*fall;p[k+2]+=Math.cos(now*.5+i*.23)*dt*drift*.45;
+  if(p[k+1]<-.5){p[k]=(Math.sin(i*12.9898)*.5)*30;p[k+1]=15+(i%7)*.4;p[k+2]=(Math.cos(i*7.233)*.5)*30;}
+  if(Math.abs(p[k])>18)p[k]*=.65;if(Math.abs(p[k+2])>18)p[k+2]*=.65;
+ }
+ weather.points.geometry.attributes.position.needsUpdate=true;
+ weather.points.position.set(actor.x,0,actor.z);
+}
 function animateRig(m,a,dt,now){
  const speed=Math.hypot(a.vx,a.vz),run=clamp(speed/(a.sprinting?8.25:5.05),0,1),phase=a.walk*4.6*motionStyle(a.kind).stride*(a.sprinting?1.2:1),air=!a.grounded,sliding=!!a.sliding,crouching=!!a.crouching,mantling=!!a.mantling,swimming=!!a.swimming,pulse=a.lastPulse>0;
  const t=damping(dt,sliding?19:22),blend=(o,k,v)=>o[k]+=(v-o[k])*t;
@@ -125,7 +146,7 @@ function animateRig(m,a,dt,now){
   this.slideDust=Array.from({length:10},()=>{const d=ell(this.fx,glow(0xb9d0c2,.18),0,0,0,.12,.05,.12);d.visible=false;return d;});
   this.zone=mesh(this.scene,geo('pulse-zone-cylinder',()=>new T.CylinderGeometry(1,1,1,96,1,true)),new T.MeshBasicMaterial({color:0x59e2f0,side:T.DoubleSide,transparent:true,opacity:.12,depthWrite:false}),0,2,0,29,4,29);this.zone.castShadow=false;
   this.zoneRing=ring(this.scene,glow(0x8cf9ed,.85),0,.07,0,1,.012);this.zoneRing.rotation.x=-Math.PI/2;this.zoneRing.castShadow=false;
-  this.makeMap();this.target=new T.Vector3();this.camGoal=new T.Vector3();this.camLook=new T.Vector3();
+  this.makeMap();this.target=new T.Vector3();this.camGoal=new T.Vector3();this.camLook=new T.Vector3();this.weather=createWeather(this.scene,matchMedia('(pointer:coarse)').matches||/iPhone|iPod|Android/i.test(navigator.userAgent));
  }
  setQuality(q){this.quality=q;const mobile=matchMedia('(pointer:coarse)').matches||/iPhone|iPod|Android/i.test(navigator.userAgent);const requested=q==='ultra'?2:q==='high'?1.5:q==='medium'?1:.75;const mobileCap=q==='ultra'?1.35:q==='high'?1.2:q==='medium'?.9:.75;this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobile?mobileCap:requested));this.renderer.shadowMap.enabled=q!=='low';this.sun.castShadow=q!=='low';const map=mobile?(q==='ultra'?1024:q==='high'?768:q==='medium'?512:256):(q==='ultra'?2048:q==='high'?1536:q==='medium'?768:512);this.sun.shadow.mapSize.set(map,map);this.lastSize='';}
  makeMap(){
@@ -203,6 +224,7 @@ function animateRig(m,a,dt,now){
   this.camera.position.lerp(this.camGoal,damping(dt,a.sliding?22:20));const desiredFov=zoom?58:a.sprinting?69:65;this.camera.fov+=(desiredFov-this.camera.fov)*damping(dt,8);this.camera.updateProjectionMatrix();this.camLook.set(a.x+sy*20,a.y+(a.swimming?(a.diving?.55:1.0):a.sliding?.98:1.35)+pitch*10,a.z+cy*20);this.camera.lookAt(this.camLook);this.camera.updateMatrixWorld(true);
   updateIslandWater(this.islandWater,now);
   updateIslandFoliage(this.islandFoliage,now);
+  updateWeather(this.weather,a,now,dt);
   // A lightweight, continuous day cycle changes the sun, sky and fog together.
   const daylight=.25+.75*(.5+.5*Math.sin(now*.035));
   this.sun.position.set(Math.cos(now*.035)*34,8+daylight*38,Math.sin(now*.035)*34);
