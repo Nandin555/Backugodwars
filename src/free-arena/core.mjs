@@ -140,7 +140,7 @@ function move(s,a,input,dt){
     if(isIslandWater(nx,nz)||!blocked(s,nx,a.z,0,.30,1.2))a.x=nx;else a.vx=0;
     if(isIslandWater(a.x,nz)||!blocked(s,a.x,nz,0,.30,1.2))a.z=nz;else a.vz=0;
    }
-   const targetY=WATER_SURFACE-(a.diving?.95:.12);
+   const targetY=WATER_SURFACE-(a.diving?2.25:.12);
    a.y+=(targetY-a.y)*(1-Math.exp(-dt*7));a.vy=0;a.grounded=true;
    if(size>.05)a.yaw=Math.atan2(a.vx||ix,a.vz||iz);
    a.stamina=Math.min(100,a.stamina+12*dt);a.stepDistance=0;a.walk+=Math.hypot(a.vx,a.vz)*dt;
