@@ -119,15 +119,23 @@ test('coastal water switches actors into swimming, diving and back onto land',()
 test('town storefronts have walkable interiors and solid exterior walls',()=>{
  const s=make();
  assert.equal(blocked(s,-10,-19),false);
+ assert.ok(blocked(s,-10,-16.72));
+ assert.equal(blocked(s,-10,-19),false);
+ s.player.x=-10;s.player.z=-16.72;assert.equal(interact(s,s.player),true);
+ assert.equal(s.doors.find(d=>d.id==='west-market-door').open,true);
  assert.equal(blocked(s,-10,-16.72),false);
  assert.ok(blocked(s,-12.48,-19));
- assert.ok(blocked(s,10,-19)===false);
+ assert.ok(blocked(s,10,-19));
+ s.player.x=10;s.player.z=-16.72;assert.equal(interact(s,s.player),true);
+ assert.equal(blocked(s,10,-16.72),false);
  assert.ok(blocked(s,12.48,-19));
 });
 
 test('farm shed has a walkable interior and open front entrance',()=>{
  const s=make();
  assert.equal(blocked(s,-2,23),false);
+ assert.ok(blocked(s,-2,25));
+ s.player.x=-2;s.player.z=24.92;assert.equal(interact(s,s.player),true);
  assert.equal(blocked(s,-2,25),false);
  assert.ok(blocked(s,-4.42,23));
  assert.ok(blocked(s,-2,21.08));
