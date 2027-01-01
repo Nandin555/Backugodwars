@@ -22,6 +22,11 @@ test('camera-relative movement and sprint use independent movement state',()=>{
  const s=make(),z=s.player.z;run(s,60,{x:1,z:0,yaw:Math.PI/2,aim:false});assert.ok(s.player.x> -7);assert.ok(Math.abs(s.player.z-z)<.1);
  const before=s.player.x;run(s,30,{x:1,z:0,yaw:Math.PI/2,sprint:true});assert.ok(s.player.x>before+3);
 });
+test('sprinting has a real stamina cost and recovers after stopping',()=>{
+ const s=make(),a=s.player;run(s,60,{x:1,z:0,sprint:true});assert.ok(a.stamina<100);assert.equal(a.sprinting,true);
+ const tired=a.stamina;run(s,60,{x:0,z:0});assert.equal(a.sprinting,false);assert.ok(a.stamina>tired);
+ a.stamina=0;run(s,30,{x:1,z:0,sprint:true});assert.equal(a.sprinting,false);assert.ok(a.stamina>=0);
+});
 test('jump, release, landing and time advance are stable',()=>{
  const s=make();step(s,{jump:true});assert.ok(s.player.y>0);run(s,90);assert.equal(s.player.grounded,true);assert.equal(s.player.y,0);assert.ok(Math.abs(s.player.vz)<.05);assert.ok(s.elapsed>1.4);
 });
@@ -29,8 +34,12 @@ test('buildings have solid walls and reachable open interiors',()=>{
  const s=make(),h=HOUSES[0];assert.ok(blocked(s,h.x-h.w/2,h.z));assert.equal(blocked(s,h.x,h.z+h.d/2),false);
  assert.ok(!blocked(s,h.x,h.z));const path=route(s,{x:h.x,z:h.z+7},{x:h.x,z:h.z});assert.ok(path.length&&path.every(p=>!blocked(s,p.x,p.z,0,.44)));
 });
-test('arena boundaries and continuous hill and walkway elevations',()=>{
+test('arena boundaries, walkable ramps and solid sports-court fencing',()=>{
  const s=make();assert.ok(blocked(s,LIMIT,0));assert.ok(surfaceHeight(s,HILL.x,HILL.z,2)>1.4);assert.equal(surfaceHeight(s,7,0,3),3);assert.equal(surfaceHeight(s,7,0,0),0);
+ const a=s.player;a.x=7;a.z=-8.4;a.y=0;run(s,75,{x:0,z:1});assert.ok(a.y>2.7);assert.ok(a.z<-2.5);
+ assert.ok(blocked(s,8.7,10));assert.equal(blocked(s,8.7,16),false);assert.ok(blocked(s,25.3,16));
+ const path=route(s,{x:0,z:16},{x:17,z:16});assert.ok(path.length);assert.ok(path.some(p=>Math.abs(p.x-8)<2&&Math.abs(p.z-16)<3));
+ assert.ok(path.every(p=>!blocked(s,p.x,p.z,surfaceHeight(s,p.x,p.z,1e6),.44)));
 });
 test('loot, crates and inventory are consumed once; healing, shielding and boost work',()=>{
  const s=make(),a=s.player,p=s.pickups.find(p=>p.kind==='heal');a.x=p.x;a.z=p.z;assert.equal(interact(s,a),true);assert.equal(p.active,false);assert.equal(a.inventory.heal,1);
