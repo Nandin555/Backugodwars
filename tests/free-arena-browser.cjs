@@ -37,7 +37,7 @@ async function run(){
   assert.notEqual(await page.locator('#map-wrap').getAttribute('class'),'expanded');
   const mapBox=await page.locator('#minimap').boundingBox();await page.locator('#minimap').click({position:{x:mapBox.width/2,y:mapBox.height/2},timeout:5000});
   await page.waitForFunction(()=>document.querySelector('#map-wrap span').textContent.startsWith('WEGPUNKT'));
-  const mapBox=await page.locator('#minimap').boundingBox();await page.locator('#minimap').click({position:{x:mapBox.width/2,y:mapBox.height/2},timeout:5000});
+  await page.locator('#minimap').click({position:{x:mapBox.width/2,y:mapBox.height/2},timeout:5000});
   await page.waitForFunction(()=>document.querySelector('#map-wrap span').textContent.startsWith('INSELKARTE'));
   await page.waitForFunction(()=>document.getElementById('game').dataset.cpuModelReady==='true',{},{timeout:45000});
   assert.match(await page.locator('#heroName').textContent(),/lorenzo/i);
