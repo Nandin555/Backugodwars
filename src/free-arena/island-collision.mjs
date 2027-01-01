@@ -1,0 +1,26 @@
+// Solid footprints for the phase-one island landmarks.
+// Kept separate from rendering so movement, camera checks and CPU routing share
+// the same collision source. Decorative foliage and low props remain passable.
+import {rectangle} from './core.mjs';
+
+export const ISLAND_COLLIDERS=[
+  // Frostline lookout tower
+  rectangle(-22,-22,3.1,3.1,4.4),
+  // Northpoint Works: three enclosed industrial structures and storage tanks
+  rectangle(18,-25,5,4,4),
+  rectangle(25,-20,5,5,3),
+  rectangle(19,-17,4,4,2.7),
+  rectangle(27,-26,2.2,2.2,3.4),
+  rectangle(28,-22,1.6,1.6,2.8),
+  rectangle(17,-20,1.8,1.8,3.2),
+  // Farm shed
+  rectangle(-2,23,5,4,2.5),
+  // Central-quarter block buildings
+  rectangle(-3,-19,4.2,3.6,3.2),
+  rectangle(4,-19,4.2,3.6,3.2),
+  rectangle(-4,-12,4.2,3.6,3.2),
+  rectangle(4,-12,4.2,3.6,3.2),
+  // Beacon base and pier supports
+  rectangle(25,5,1.1,1.1,3.2),
+  ...Array.from({length:6},(_,i)=>rectangle(23,.8+i*1.25,.18,.18,.6))
+];
