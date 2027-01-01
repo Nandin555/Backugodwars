@@ -149,3 +149,12 @@ test('shared island routing can reach all six district approaches',()=>{
   assert.ok(path.every(p=>!blocked(s,p.x,p.z,surfaceHeight(s,p.x,p.z,1e6),.44)));
  }
 });
+
+test('CPU can open a closed district door without toggling it shut again',()=>{
+ const s=make(),a=s.cpu,door=s.doors.find(d=>d.id==='west-market-door');
+ a.x=-10;a.z=-14.5;
+ assert.ok(blocked(s,-10,-16.72));
+ assert.equal(interact(s,a),true);assert.equal(door.open,true);
+ assert.equal(blocked(s,-10,-16.72),false);
+ assert.equal(interact(s,a),false);assert.equal(door.open,true);
+});
