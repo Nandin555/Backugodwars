@@ -8,7 +8,12 @@ const smoothstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 
 export function terrainHeight(x,z){
   const radius=Math.hypot(x,z);
-  const rolling=0.045*Math.sin(x*.23)*Math.cos(z*.19)+0.028*Math.sin((x+z)*.14);
+  // Keep the established central play surface level: the movement model and
+  // long-standing gameplay tests rely on y=0 away from the perimeter and hill.
+  // Blend subtle terrain variation into the outer berm instead of perturbing
+  // spawn points, house floors, ramps and the sports court.
+  const edgeBlend=smoothstep(24.5,28.5,radius);
+  const rolling=(0.045*Math.sin(x*.23)*Math.cos(z*.19)+0.028*Math.sin((x+z)*.14))*edgeBlend;
   const edge=smoothstep(24.5,30,radius)*.72;
   return rolling+edge;
 }
