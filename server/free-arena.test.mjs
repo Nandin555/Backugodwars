@@ -100,3 +100,61 @@ test('movement state distinguishes idle, sprint and jump',()=>{
  const s=make(),a=s.player;assert.equal(a.moveState,'idle');run(s,24,{x:0,z:1,sprint:true});assert.equal(a.moveState,'sprint');
  step(s,{x:0,z:1,jump:true,sprint:true});assert.equal(a.moveState,'jump-up');
 });
+
+test('coastal water switches actors into swimming, diving and back onto land',()=>{
+ const s=make(),a=s.player;
+ a.x=26.2;a.z=3;a.y=0;a.grounded=true;
+ for(let i=0;i<3;i++)step(s,{x:1,z:0},1/60);
+ assert.equal(a.swimming,true);assert.equal(a.diving,false);assert.equal(a.moveState,'swimming');
+ assert.ok(a.y>-.2&&a.y<.2);assert.ok(Math.hypot(a.vx,a.vz)<4);
+ for(let i=0;i<18;i++)step(s,{x:0,z:1,slide:true},1/60);
+ assert.equal(a.swimming,true);assert.equal(a.diving,true);assert.equal(a.moveState,'diving');
+ assert.ok(a.y<-.2);
+ a.x=23.8;a.z=3;a.vx=0;a.vz=0;
+ step(s,{x:0,z:0},1/60);
+ assert.equal(a.swimming,false);assert.equal(a.diving,false);assert.equal(a.moveState,'idle');
+ assert.ok(Math.abs(a.y)<.8);
+});
+
+test('town storefronts have walkable interiors and solid exterior walls',()=>{
+ const s=make();
+ assert.equal(blocked(s,-10,-19),false);
+ assert.ok(blocked(s,-10,-16.72));
+ assert.equal(blocked(s,-10,-19),false);
+ s.player.x=-10;s.player.z=-16.72;assert.equal(interact(s,s.player),true);
+ assert.equal(s.doors.find(d=>d.id==='west-market-door').open,true);
+ assert.equal(blocked(s,-10,-16.72),false);
+ assert.ok(blocked(s,-12.48,-19));
+ assert.equal(blocked(s,10,-19),false);
+ s.player.x=10;s.player.z=-16.72;assert.equal(interact(s,s.player),true);
+ assert.equal(blocked(s,10,-16.72),false);
+ assert.ok(blocked(s,12.48,-19));
+});
+
+test('farm shed has a walkable interior and open front entrance',()=>{
+ const s=make();
+ assert.equal(blocked(s,-2,23),false);
+ assert.ok(blocked(s,-2,25));
+ s.player.x=-2;s.player.z=24.92;assert.equal(interact(s,s.player),true);
+ assert.equal(blocked(s,-2,25),false);
+ assert.ok(blocked(s,-4.42,23));
+ assert.ok(blocked(s,-2,21.08));
+});
+
+test('shared island routing can reach all six district approaches',()=>{
+ const s=make(),destinations=[[-20,-18],[15,-22],[-22,3],[24,3],[-2,23],[0,-2]];
+ for(const [x,z] of destinations){
+  const path=route(s,{x:0,z:0},{x,z});
+  assert.ok(path.length>0,'expected a route to '+x+','+z);
+  assert.ok(path.every(p=>!blocked(s,p.x,p.z,surfaceHeight(s,p.x,p.z,1e6),.44)));
+ }
+});
+
+test('CPU can open a closed district door without toggling it shut again',()=>{
+ const s=make(),a=s.cpu,door=s.doors.find(d=>d.id==='west-market-door');
+ a.x=-10;a.z=-14.5;
+ assert.ok(blocked(s,-10,-16.72));
+ assert.equal(interact(s,a),true);assert.equal(door.open,true);
+ assert.equal(blocked(s,-10,-16.72),false);
+ assert.equal(interact(s,a),false);assert.equal(door.open,true);
+});

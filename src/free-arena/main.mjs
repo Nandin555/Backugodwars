@@ -1,5 +1,6 @@
 import {ArenaView} from './view.mjs';
 import {ISLAND_REGIONS,ISLAND_POIS} from './island-world.mjs';
+import {WATER_BOUNDS} from './island-water.mjs';
 import {CHARACTERS} from '../three-d/characters.mjs';
 import {HEROES,DIFFICULTIES,adaptSkill,unlocked,readProfile,readHistory,makeMatch,step,drainEvents,saveResult,zoneRadius,LIMIT,HOUSES,TREES,clamp,lineOfSight} from './core.mjs';
 const $=id=>document.getElementById(id),game=$('game'),canvas=$('world'),audio=globalThis.ArenaAudio;
@@ -145,6 +146,10 @@ function input(dt){
  const sin=Math.sin(yaw),cos=Math.cos(yaw),fire=view?.getAimAngles?.(match.player)||{yaw,pitch},aiming=aim||mouseAim||padAim||p.aim,state={x:sin*rz-cos*rx,z:cos*rz+sin*rx,yaw,pitch,fireYaw:fire.yaw,firePitch:fire.pitch,aim:aiming,sprint:sprintHold||(pcSettings.sprintMode==='toggle'?sprintToggle:keys.has(b.sprint))||p.sprint,slide:slideHold||keys.has(b.slide)||p.slide,jump:edges.jump,interact:edges.interact,recharge:edges.recharge,use:edges.use,pulse:actionHold||keys.has(b.pulse)||p.pulse||edges.pulse};
  for(const k in edges)edges[k]=k==='use'?null:false;padAim=!!p.aim;return state;
 }
+let waypoint=null;
+const mapWrap=$('map-wrap'),mapToggle=$('map-toggle');
+function toggleFullMap(force){const open=force??!mapWrap.classList.contains('expanded');mapWrap.classList.toggle('expanded',open);mapToggle.setAttribute('aria-pressed',String(open));mapToggle.setAttribute('aria-label',open?'Inselkarte schliessen':'Inselkarte öffnen');}
+mapToggle.addEventListener('click',()=>toggleFullMap());
 const mapCanvas=$('minimap'),ctx=mapCanvas.getContext('2d');
 function minimap(s){
  const w=mapCanvas.width,scale=w/(LIMIT*2),p=(x,z)=>({x:(x+LIMIT)*scale,y:(z+LIMIT)*scale});
@@ -156,6 +161,7 @@ function minimap(s){
   const q=p(region.x,region.z);ctx.beginPath();ctx.arc(q.x,q.y,region.radius*scale,0,Math.PI*2);
   ctx.fillStyle=regionColors[region.id]||'#789b7d';ctx.globalAlpha=.48;ctx.fill();ctx.globalAlpha=1;
  }
+ const waterPoint=p(WATER_BOUNDS.x,WATER_BOUNDS.z);ctx.beginPath();ctx.ellipse(waterPoint.x,waterPoint.y,WATER_BOUNDS.rx*scale,WATER_BOUNDS.rz*scale,0,0,Math.PI*2);ctx.fillStyle='#438fa7';ctx.globalAlpha=.86;ctx.fill();ctx.globalAlpha=1;
  // Existing central roads, plotted in world coordinates.
  ctx.strokeStyle='#87949a';ctx.lineWidth=Math.max(3,4.8*scale);ctx.lineCap='round';
  ctx.beginPath();let a=p(-29.5,-7),b=p(29.5,-7);ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
@@ -166,6 +172,13 @@ function minimap(s){
   ctx.beginPath();ctx.arc(q.x,q.y,4.1,0,Math.PI*2);ctx.fill();ctx.stroke();
   ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.lineWidth=2.5;ctx.strokeStyle='#233b3c';
   ctx.strokeText(poi.name,q.x,q.y-6);ctx.fillStyle='#fff7df';ctx.fillText(poi.name,q.x,q.y-6);
+ }
+ if(waypoint){
+  const q=p(waypoint.x,waypoint.z),player=p(s.player.x,s.player.z);
+  ctx.save();ctx.strokeStyle='#ffe28a';ctx.fillStyle='#ffe28a';ctx.lineWidth=2;
+  ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(player.x,player.y);ctx.lineTo(q.x,q.y);ctx.stroke();ctx.setLineDash([]);
+  ctx.beginPath();ctx.arc(q.x,q.y,6,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(q.x-4,q.y);ctx.lineTo(q.x+4,q.y);ctx.moveTo(q.x,q.y-4);ctx.lineTo(q.x,q.y+4);ctx.stroke();ctx.restore();
  }
  for(const h of HOUSES){
   const q=p(h.x-h.w/2,h.z-h.d/2);ctx.fillStyle='#eac995';ctx.fillRect(q.x,q.y,h.w*scale,h.d*scale);
@@ -180,21 +193,32 @@ function minimap(s){
   if(actor===s.player){ctx.strokeStyle='#ffffff';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(q.x+Math.sin(actor.yaw)*10,q.y+Math.cos(actor.yaw)*10);ctx.stroke();}
  }
 }
+
+mapCanvas.addEventListener('click',event=>{
+ if(!match)return;const rect=mapCanvas.getBoundingClientRect(),scale=mapCanvas.width/(LIMIT*2);
+ const x=(event.clientX-rect.left)/rect.width*mapCanvas.width,z=(event.clientY-rect.top)/rect.height*mapCanvas.height;
+ const target={x:x/scale-LIMIT,z:z/scale-LIMIT};if(waypoint&&Math.hypot(waypoint.x-target.x,waypoint.z-target.z)<2.5){waypoint=null;showToast('WEGPUNKT ENTFERNT',.9);}else{waypoint=target;showToast('WEGPUNKT GESETZT',.9);}updateHud();
+});
+mapCanvas.addEventListener('contextmenu',event=>{
+ event.preventDefault();if(waypoint){waypoint=null;showToast('WEGPUNKT ENTFERNT',.9);updateHud();}
+});
+
 function updateHud(){
  if(!match)return;const a=match.player,b=match.cpu,secs=Math.max(0,Math.ceil(180-match.elapsed));
  $('time').textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');$('hp').style.width=clamp(a.hp,0,100)+'%';$('shield').style.width=a.shield*2+'%';$('cpuHp').style.width=clamp(b.hp,0,100)+'%';$('cpuShield').style.width=b.shield*2+'%';
  $('heroVitals').textContent=Math.ceil(a.hp)+' HP'+(a.shield?' · '+Math.ceil(a.shield)+' Schild':'');$('cpuVitals').textContent=Math.ceil(b.hp)+' HP'+(b.shield?' · '+Math.ceil(b.shield)+' Schild':'');
- $('stamina').style.width=clamp(a.stamina,0,100)+'%';$('staminaLabel').textContent=(a.sprinting?'SPRINT':a.sliding?'SLIDE':a.crouching?'CROUCH':'AUSDAUER')+' · '+Math.round(a.stamina)+'%';game.dataset.movementState=a.moveState;game.dataset.playerSliding=String(!!a.sliding);game.dataset.playerSpeed=Math.hypot(a.vx,a.vz).toFixed(2);
+ $('stamina').style.width=clamp(a.stamina,0,100)+'%';$('staminaLabel').textContent=(a.diving?'TAUCHEN':a.swimming?'SCHWIMMEN':a.sprinting?'SPRINT':a.sliding?'SLIDE':a.crouching?'CROUCH':'AUSDAUER')+' · '+Math.round(a.stamina)+'%';$('slide').querySelector('small').textContent=a.swimming?'Tauchen':'Slide';$('slide').setAttribute('aria-label',a.swimming?'Tauchen':'Rutschen');game.dataset.movementState=a.moveState;game.dataset.playerSliding=String(!!a.sliding);game.dataset.playerSpeed=Math.hypot(a.vx,a.vz).toFixed(2);
  $('zoneStatus').textContent=Math.hypot(a.x,a.z)>match.zone?'AUSSERHALB DER ZONE':match.elapsed<35?'ZONE STABIL':match.elapsed<165?'ZONE SCHRUMPFT':'FINALE ZONE';
  $('energyCount').textContent=a.charging>0?'…':a.charge+'/6';$('reload').disabled=a.charge===6||a.charging>0;$('reload-touch').disabled=a.charge===6||a.charging>0;$('reload').textContent=a.charging>0?'Lädt …':'Nachladen · '+keyName(pcSettings.bindings.reload);
  [...$('battery').children].forEach((e,i)=>e.classList.toggle('empty',i>=a.charge));
  for(const k of ['heal','shield','boost']){$(k+'Count').textContent=a.inventory[k];document.querySelector('[data-item="'+k+'"]').disabled=!a.inventory[k];}
- const c=match.crates.find(c=>!c.open&&Math.hypot(a.x-c.x,a.z-c.z)<2.4),p=match.pickups.find(p=>p.active&&Math.hypot(a.x-p.x,a.z-p.z)<1.9);
- $('nearby').textContent=c?keyName(pcSettings.bindings.interact)+' · Versorgungskiste öffnen':p?keyName(pcSettings.bindings.interact)+' · Gegenstand sammeln':'';
+ const d=match.doors.find(d=>Math.hypot(a.x-d.x,a.z-d.z)<2.4),c=match.crates.find(c=>!c.open&&Math.hypot(a.x-c.x,a.z-c.z)<2.4),p=match.pickups.find(p=>p.active&&Math.hypot(a.x-p.x,a.z-p.z)<1.9);
+ $('nearby').textContent=d?keyName(pcSettings.bindings.interact)+' · Tür '+(d.open?'schliessen · zurücktreten':'öffnen'):c?keyName(pcSettings.bindings.interact)+' · Versorgungskiste öffnen':p?keyName(pcSettings.bindings.interact)+' · Gegenstand sammeln':a.swimming?(a.diving?'Tauchen · loslassen zum Auftauchen':'Ctrl halten · Tauchen') :'';
  $('crosshair').classList.toggle('aiming',aim||mouseAim||padAim);$('crosshair').classList.toggle('hit',match.cpu.flash>0);
  const marker=$('enemy-marker'),projected=view?.projectActor?.(b),visible=projected?.visible&&lineOfSight(match,a,b)&&!b.defeated;
  marker.hidden=!visible;if(visible){marker.style.left=projected.x+'px';marker.style.top=projected.y+'px';$('enemy-marker-name').textContent=CHARACTERS[b.kind].name;$('enemy-marker-hp').style.width=clamp(b.hp,0,100)+'%';}
  minimap(match);
+ $('map-wrap').querySelector('span').textContent=waypoint?'WEGPUNKT · '+Math.round(Math.hypot(waypoint.x-a.x,waypoint.z-a.z))+' M':'INSELKARTE · KLICKEN: ZIEL';
 }
 function events(){
  for(const e of drainEvents(match)){
@@ -204,7 +228,7 @@ function events(){
   else if(e.type==='jump'||e.type==='land')audio?.play(e.type,opts);
   else if(e.type==='step'&&(local||Math.hypot(e.actor.x-match.player.x,e.actor.z-match.player.z)<9))audio?.play('step',{...opts,surface:e.surface,volume:local?.28:.12});
   else if(e.type==='zone'){audio?.play('confirm',{volume:.45});showToast(e.phase===165?'FINALE ZONE':'NEUE ZONENPHASE',2.1);}
-  else if(['pickup','crate','item','ready'].includes(e.type)){audio?.play('confirm',opts);if(local&&e.type==='pickup')showToast(({heal:'HEILUNG',shield:'SCHILD',charge:'ENERGIE AUFGELADEN',boost:'TEMPO'})[e.kind]||'GESAMMELT');}
+  else if(['pickup','crate','item','ready','door'].includes(e.type)){audio?.play('confirm',opts);if(local&&e.type==='pickup')showToast(({heal:'HEILUNG',shield:'SCHILD',charge:'ENERGIE AUFGELADEN',boost:'TEMPO'})[e.kind]||'GESAMMELT');}
   else if(e.type==='charge')audio?.play('charge',opts);
  }
 }

@@ -17,7 +17,9 @@ export const ISLAND_POIS = Object.freeze([
   {id:'old-forest-pond',name:'Old Forest Pond',region:'wildwood',x:-22,z:4},
   {id:'azure-pier',name:'Azure Pier',region:'coast',x:23,z:3},
   {id:'sunmeadow-farm',name:'Sunmeadow Farm',region:'meadow',x:-2,z:23},
-  {id:'central-quarter',name:'Central Quarter',region:'town',x:0,z:-2}
+  {id:'central-quarter',name:'Central Quarter',region:'town',x:0,z:-2},
+  {id:'west-market',name:'West Market',region:'town',x:-10,z:-19},
+  {id:'east-market',name:'East Market',region:'town',x:10,z:-19}
 ]);
 
 const makeMat=(color,rough=.9,metal=0)=>mat(color,rough,metal);
@@ -83,14 +85,45 @@ function buildCoast(root){
 function buildMeadow(root){
   mound(root,-2,.02,8,.09,6,green);
   for(const [x,z] of [[-7,20],[-5,25],[1,19],[4,25],[0,28]])pineTree(root,x,z,.55);
-  // A small original farm landmark with a visible roof and open frontage.
-  box(root,white,-2,1.25,23,5,2.5,4);
+  // Open-front farm shed with a real walkable interior and a clear entrance.
+  box(root,makeMat(0xb8a17f),-2,.08,23,5.1,.16,4.1);
+  box(root,white,-4.42,1.25,23,.16,2.5,4);box(root,white,.42,1.25,23,.16,2.5,4);
+  box(root,white,-2,1.25,21.08,5,2.5,.16);
+  box(root,white,-3.6,1.25,24.92,1.8,2.5,.16);box(root,white,-.4,1.25,24.92,1.8,2.5,.16);
   const roof=box(root,rust,-2,2.8,23,5.8,.3,4.8);roof.rotation.z=.08;
-  box(root,wood,-2,.75,25.05,1.4,1.5,.12);
-  for(let x=-5;x<=1;x+=2)box(root,wood,x,.18,26, .12,.36,.12);
+  box(root,wood,-2.62,.75,24.98,.12,1.5,.12);
+  // Hay bales and a workbench give the shed a usable, readable interior.
+  for(const [x,z] of [[-3.5,22],[-3.5,23.2],[-.8,22.2]])box(root,makeMat(0xc7a45e),x,.42,z,.82,.78,.72);
+  box(root,wood,-.9,.72,23.8,1.5,.12,.72);box(root,wood,-1.45,.36,23.8,.12,.72,.12);box(root,wood,-.35,.36,23.8,.12,.72,.12);
+  for(let x=-5;x<=1;x+=2)box(root,wood,x,.18,26,.12,.36,.12);
   for(let z=20;z<=26;z+=2)box(root,wood,2,.18,z,.12,.36,.12);
+  return {roof,x:-2,z:23,w:5.8,d:4.8};
 }
+
+function buildShop(root,x,z,wallColor,signColor){
+ const g=group(root,x,0,z),wall=makeMat(wallColor),floor=makeMat(0xb6aa8d),trim=makeMat(0x344c58,.65,.18),glass=makeMat(0x86cbd3,.28,.18,.05),shelf=makeMat(0x795b43);
+ box(g,floor,0,.08,0,5.2,.16,4.8);
+ box(g,wall,-2.48,1.65,0,.24,3.3,4.8);box(g,wall,2.48,1.65,0,.24,3.3,4.8);
+ box(g,wall,0,1.65,-2.28,5.2,3.3,.24);
+ box(g,wall,-1.82,1.65,2.28,1.56,3.3,.24);box(g,wall,1.82,1.65,2.28,1.56,3.3,.24);
+ // Interior fittings are placed inside the walkable shell.
+ for(const side of [-1,1]){
+  box(g,shelf,side*1.95,1.25,-.55,.28,2.2,2.65);
+  for(let y=.65;y<2.2;y+=.62)box(g,trim,side*1.77,y,-.55,.08,.07,2.55);
+  for(let i=0;i<3;i++)box(g,signColor,side*1.72,.9+i*.48,-1.45+i*.82,.18,.24,.22);
+ }
+ box(g,trim,0,.62,.95,2.6,1.05,.62);box(g,wall,0,1.18,.95,2.75,.12,.72);
+ // Window frames and a simple original sign make the storefront readable.
+ for(const side of [-1,1]){box(g,trim,side*1.82,2.05,2.43,1.18,1.0,.08);box(g,glass,side*1.82,2.05,2.49,1.02,.84,.035);}
+ box(g,trim,0,3.03,2.48,2.25,.42,.20);box(g,signColor,0,3.04,2.60,1.65,.18,.05);
+ const roof=group(g,0,3.34,0);roof.userData.dynamic=true;box(roof,trim,0,.08,0,5.45,.18,5.05);
+ return {roof,x,z,w:5.2,d:4.8};
+}
+
 function buildTown(root){
+  const roofs=[];
+  roofs.push(buildShop(root,-10,-19,0xb8a17f,makeMat(0xe3b75f)));
+  roofs.push(buildShop(root,10,-19,0x8daeb0,makeMat(0x6ed1c0)));
   // Street furniture and modest block silhouettes complement the existing central houses.
   for(const [x,z] of [[-3,-19],[4,-19],[-4,-12],[4,-12]]){
     box(root,makeMat(0x9babb0),x,1.6,z,4.2,3.2,3.6);
@@ -98,9 +131,10 @@ function buildTown(root){
     for(const y of [1.1,2.1])for(const dx of [-1.25,1.25])box(root,makeMat(0x7cc3d0,.35,.12),x+dx,y,z+1.84,.75,.55,.06);
   }
   for(const x of [-12,12])lamp(root,x,-10);
+  return roofs;
 }
 export function buildIslandWorld(root){
   const g=group(root);g.name='pulse-island-biomes-phase-one';
-  buildSnow(g);buildWorks(g);buildForest(g);buildCoast(g);buildMeadow(g);buildTown(g);
-  return {group:g,regions:ISLAND_REGIONS,pois:ISLAND_POIS};
+  buildSnow(g);buildWorks(g);buildForest(g);buildCoast(g);const farmRoof=buildMeadow(g);const roofs=[farmRoof,...buildTown(g)];
+  return {group:g,regions:ISLAND_REGIONS,pois:ISLAND_POIS,roofs};
 }
