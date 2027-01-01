@@ -19,7 +19,7 @@ export function createIslandWater(root){
  const material=new T.MeshStandardMaterial({color:0x39899b,roughness:.24,metalness:.12,transparent:true,opacity:.82,side:T.DoubleSide});
  const mesh=new T.Mesh(geometry,material);mesh.name='pulse-coastal-water';mesh.position.set(27,WATER_SURFACE,3);mesh.rotation.y=.08;mesh.receiveShadow=false;mesh.castShadow=false;root.add(mesh);
  const bedGeometry=new T.PlaneGeometry(6.3,7.6,1,1),bedMaterial=new T.MeshStandardMaterial({color:0x245b69,roughness:1,transparent:true,opacity:.72,side:T.DoubleSide});
- const bed=new T.Mesh(bedGeometry,bedMaterial);bed.name='pulse-underwater-bed';bed.rotation.x=-Math.PI/2;bed.position.set(27,-1.12,3);root.add(bed);
+ const bed=new T.Mesh(bedGeometry,bedMaterial);bed.name='pulse-underwater-bed';bed.rotation.x=-Math.PI/2;bed.position.set(27,-2.62,3);root.add(bed);
  return {mesh,bed,base:new Float32Array(positions),nx,nz};
 }
 
