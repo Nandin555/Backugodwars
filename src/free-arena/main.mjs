@@ -6,6 +6,33 @@ const storage=localStorage;let match=null,view=null,paused=false,quality='medium
 let padPrev=[],lastActionPointer=0,joystick={x:0,z:0},joyId=null,lookId=null,lookPoint=null,lookDrag=false,actionHold=false,sprintHold=false,mouseAim=false,padAim=false;
 const keys=new Set(),edges={jump:false,interact:false,recharge:false,pulse:false,use:null},reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hero=$('hero'),opponent=$('opponent'),difficulty=$('difficulty'),qualityPicker=$('quality');
+const DEFAULT_PC_BINDINGS={forward:'KeyW',backward:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',jump:'Space',aim:'KeyQ',pulse:'KeyF',interact:'KeyE',reload:'KeyR',heal:'Digit1',shield:'Digit2',boost:'Digit3'};
+const BIND_TITLES={forward:'Vorwärts',backward:'Rückwärts',left:'Links',right:'Rechts',sprint:'Sprint',jump:'Springen',aim:'Zielen',pulse:'Energieimpuls',interact:'Sammeln',reload:'Nachladen',heal:'Heilung',shield:'Schild',boost:'Tempo'};
+let bindingCapture=null,sprintToggle=false;
+function loadPcSettings(){
+ try{const raw=JSON.parse(storage.getItem('legendsPulsePcControlsV1')||'{}'),bindings={...DEFAULT_PC_BINDINGS,...(raw.bindings||{})};return {sensitivity:clamp(Number(raw.sensitivity)||100,50,200),sprintMode:raw.sprintMode==='toggle'?'toggle':'hold',bindings};}
+ catch{return {sensitivity:100,sprintMode:'hold',bindings:{...DEFAULT_PC_BINDINGS}};}
+}
+const pcSettings=loadPcSettings();
+function savePcSettings(){try{storage.setItem('legendsPulsePcControlsV1',JSON.stringify(pcSettings));}catch{}}
+function keyName(code){
+ const fixed={Space:'Leertaste',ShiftLeft:'Shift',ShiftRight:'Shift',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'};
+ if(fixed[code])return fixed[code];if(code.startsWith('Key'))return code.slice(3);if(code.startsWith('Digit'))return code.slice(5);if(code.startsWith('Numpad'))return 'Num '+code.slice(6);return code;
+}
+function renderPcSettings(){
+ $('mouseSensitivity').value=pcSettings.sensitivity;$('mouseSensitivityValue').textContent=pcSettings.sensitivity+'%';$('sprintMode').value=pcSettings.sprintMode;
+ document.querySelectorAll('[data-bind]').forEach(button=>{const actionName=button.dataset.bind;button.textContent=bindingCapture===actionName?'Taste drücken…':keyName(pcSettings.bindings[actionName]);button.classList.toggle('waiting',bindingCapture===actionName);});
+ const b=pcSettings.bindings;$('keyboard-help').textContent=`${keyName(b.forward)} ${keyName(b.left)} ${keyName(b.backward)} ${keyName(b.right)} · ${keyName(b.sprint)} Sprint · ${keyName(b.aim)} Zielen · Maus links/${keyName(b.pulse)} Impuls · ${keyName(b.jump)} Springen · ${keyName(b.reload)} Nachladen · ${keyName(b.interact)} Sammeln`;
+}
+function assignPcBinding(actionName,code){
+ if(!code||['Escape','Tab','F11'].includes(code)){bindingCapture=null;renderPcSettings();$('pcSettingsHint').textContent='Diese Taste ist reserviert. Andere Taste wählen.';return;}
+ const previous=pcSettings.bindings[actionName],other=Object.keys(pcSettings.bindings).find(k=>k!==actionName&&pcSettings.bindings[k]===code);
+ if(other)pcSettings.bindings[other]=previous;pcSettings.bindings[actionName]=code;bindingCapture=null;savePcSettings();renderPcSettings();$('pcSettingsHint').textContent=BIND_TITLES[actionName]+' ist jetzt '+keyName(code)+'.';
+}
+document.querySelectorAll('[data-bind]').forEach(button=>button.addEventListener('click',()=>{bindingCapture=button.dataset.bind;renderPcSettings();$('pcSettingsHint').textContent='Neue Taste für '+BIND_TITLES[bindingCapture]+' drücken · Esc bricht ab.';}));
+$('mouseSensitivity').addEventListener('input',()=>{pcSettings.sensitivity=clamp(Number($('mouseSensitivity').value),50,200);savePcSettings();renderPcSettings();});
+$('sprintMode').addEventListener('change',()=>{pcSettings.sprintMode=$('sprintMode').value;sprintToggle=false;savePcSettings();});
+$('pcReset').onclick=()=>{pcSettings.sensitivity=100;pcSettings.sprintMode='hold';pcSettings.bindings={...DEFAULT_PC_BINDINGS};bindingCapture=null;savePcSettings();renderPcSettings();$('pcSettingsHint').textContent='PC-Steuerung zurückgesetzt.';};
 const option=(value,name)=>{const o=document.createElement('option');o.value=value;o.textContent=name;return o;};
 function setupChoices(){
  const owned=unlocked(readProfile(storage)),wanted=new URLSearchParams(location.search).get('hero');
@@ -25,10 +52,10 @@ function updateTouchSettings(save=true){
 }
 for(const key of Object.keys(touchSettings))$(key).addEventListener('input',()=>updateTouchSettings());
 $('touchReset').onclick=()=>{for(const [key,[def]] of Object.entries(touchSettings))$(key).value=def;updateTouchSettings();};
-updateTouchSettings(false);
+updateTouchSettings(false);renderPcSettings();
 function showToast(msg,duration=1.4){$('toast').textContent=msg;toastTime=duration;}
 function selectedQuality(){return qualityPicker.value==='auto'?(matchMedia('(pointer:coarse)').matches||(navigator.hardwareConcurrency||4)<6?'low':'medium'):qualityPicker.value;}
-function clearInput(){keys.clear();joyId=null;joystick={x:0,z:0};$('joyKnob').style.transform='';lookId=null;lookPoint=null;lookDrag=false;actionHold=false;sprintHold=false;mouseAim=false;padAim=false;aim=false;for(const k in edges)edges[k]=k==='use'?null:false;padPrev=[];}
+function clearInput(){keys.clear();joyId=null;joystick={x:0,z:0};$('joyKnob').style.transform='';lookId=null;lookPoint=null;lookDrag=false;actionHold=false;sprintHold=false;sprintToggle=false;mouseAim=false;padAim=false;aim=false;$('aim').setAttribute('aria-pressed','false');for(const k in edges)edges[k]=k==='use'?null:false;padPrev=[];}
 function start(){
  $('error').hidden=true;
  try{quality=selectedQuality();if(!view)view=new ArenaView(canvas,quality);else view.setQuality(quality);}
@@ -62,7 +89,7 @@ function moveJoy(e){const r=joy.getBoundingClientRect(),x=(e.clientX-r.left-r.wi
 joy.onpointerdown=e=>{e.preventDefault();if(joyId!=null)return;joyId=e.pointerId;joy.setPointerCapture(joyId);moveJoy(e);};
 joy.onpointermove=e=>{if(e.pointerId===joyId)moveJoy(e);};
 for(const type of ['pointerup','pointercancel','lostpointercapture'])joy.addEventListener(type,e=>{if(e.pointerId===joyId){joyId=null;joystick={x:0,z:0};$('joyKnob').style.transform='';}});
-function turn(dx,dy){yaw-=dx*.004;pitch=clamp(pitch-dy*.0028,-.31,.28);}
+function turn(dx,dy){const sensitivity=pcSettings.sensitivity/100;yaw-=dx*.004*sensitivity;pitch=clamp(pitch-dy*.0028*sensitivity,-.31,.28);}
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerdown=e=>{
  if(!match||paused||match.finished)return;e.preventDefault();audio?.unlock();
@@ -78,12 +105,21 @@ document.addEventListener('mousemove',e=>{if(match&&!paused&&document.pointerLoc
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(e.pointerId===lookId){lookId=null;lookPoint=null;lookDrag=false;}if(e.button===2)mouseAim=false;if(e.pointerType!=='touch')stopAction();});
 window.addEventListener('pointerup',e=>{if(e.pointerType!=='touch'){if(e.button===0)stopAction();if(e.button===2)mouseAim=false;}});
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas){actionHold=false;mouseAim=false;}});
-const accepted=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','KeyE','KeyR','Digit1','Digit2','Digit3','Escape']);
 window.addEventListener('keydown',e=>{
- if(!match||match.finished||!accepted.has(e.code)||e.target instanceof HTMLSelectElement)return;
- e.preventDefault();if(e.code==='Escape'){if(!e.repeat)pause(!paused);return;}if(paused)return;keys.add(e.code);if(e.repeat)return;
- if(e.code==='Space')edges.jump=true;else if(e.code==='KeyE')edges.interact=true;else if(e.code==='KeyR')edges.recharge=true;
- else if(e.code.startsWith('Digit')){const i=Number(e.code.slice(-1))-1;if(i<3)edges.use=['heal','shield','boost'][i];}
+ if(bindingCapture){
+  e.preventDefault();if(e.code==='Escape'){bindingCapture=null;renderPcSettings();$('pcSettingsHint').textContent='Tastenänderung abgebrochen.';}else assignPcBinding(bindingCapture,e.code);return;
+ }
+ if(!match||match.finished||e.target instanceof HTMLSelectElement||e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement)return;
+ if(e.code==='Escape'){if(!e.repeat)pause(!paused);return;}
+ const actionName=Object.keys(pcSettings.bindings).find(k=>pcSettings.bindings[k]===e.code);if(!actionName||paused)return;
+ e.preventDefault();
+ if(actionName==='sprint'&&pcSettings.sprintMode==='toggle'){if(!e.repeat)sprintToggle=!sprintToggle;return;}
+ keys.add(e.code);if(e.repeat)return;
+ if(actionName==='jump')edges.jump=true;
+ else if(actionName==='interact')edges.interact=true;
+ else if(actionName==='reload')edges.recharge=true;
+ else if(actionName==='aim'){aim=!aim;$('aim').setAttribute('aria-pressed',String(aim));}
+ else if(['heal','shield','boost'].includes(actionName))edges.use=actionName;
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{if(match&&!paused&&!match.finished)pause(true);else clearInput();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&match&&!match.finished)pause(true);});
@@ -94,9 +130,9 @@ function controller(dt){
  return {x:axis(0),z:-axis(1),sprint:buttons[10],pulse:buttons[7],aim:buttons[6]||aim};
 }
 function input(dt){
- const p=controller(dt),rx=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joystick.x+p.x,
- rz=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)+joystick.z+p.z;
- const sin=Math.sin(yaw),cos=Math.cos(yaw),fire=view?.getAimAngles?.(match.player)||{yaw,pitch},aiming=aim||mouseAim||padAim||p.aim,state={x:sin*rz-cos*rx,z:cos*rz+sin*rx,yaw,pitch,fireYaw:fire.yaw,firePitch:fire.pitch,aim:aiming,sprint:sprintHold||keys.has('ShiftLeft')||keys.has('ShiftRight')||p.sprint,jump:edges.jump,interact:edges.interact,recharge:edges.recharge,use:edges.use,pulse:actionHold||p.pulse||edges.pulse};
+ const p=controller(dt),b=pcSettings.bindings,rx=(keys.has(b.right)?1:0)-(keys.has(b.left)?1:0)+joystick.x+p.x,
+ rz=(keys.has(b.forward)?1:0)-(keys.has(b.backward)?1:0)+joystick.z+p.z;
+ const sin=Math.sin(yaw),cos=Math.cos(yaw),fire=view?.getAimAngles?.(match.player)||{yaw,pitch},aiming=aim||mouseAim||padAim||p.aim,state={x:sin*rz-cos*rx,z:cos*rz+sin*rx,yaw,pitch,fireYaw:fire.yaw,firePitch:fire.pitch,aim:aiming,sprint:sprintHold||(pcSettings.sprintMode==='toggle'?sprintToggle:keys.has(b.sprint))||p.sprint,jump:edges.jump,interact:edges.interact,recharge:edges.recharge,use:edges.use,pulse:actionHold||keys.has(b.pulse)||p.pulse||edges.pulse};
  for(const k in edges)edges[k]=k==='use'?null:false;padAim=!!p.aim;return state;
 }
 const mapCanvas=$('minimap'),ctx=mapCanvas.getContext('2d');
@@ -116,6 +152,7 @@ function updateHud(){
  if(!match)return;const a=match.player,b=match.cpu,secs=Math.max(0,Math.ceil(180-match.elapsed));
  $('time').textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');$('hp').style.width=clamp(a.hp,0,100)+'%';$('shield').style.width=a.shield*2+'%';$('cpuHp').style.width=clamp(b.hp,0,100)+'%';$('cpuShield').style.width=b.shield*2+'%';
  $('heroVitals').textContent=Math.ceil(a.hp)+' HP'+(a.shield?' · '+Math.ceil(a.shield)+' Schild':'');$('cpuVitals').textContent=Math.ceil(b.hp)+' HP'+(b.shield?' · '+Math.ceil(b.shield)+' Schild':'');
+ $('stamina').style.width=clamp(a.stamina,0,100)+'%';$('staminaLabel').textContent=(a.sprinting?'SPRINT':'AUSDAUER')+' · '+Math.round(a.stamina)+'%';
  $('zoneStatus').textContent=Math.hypot(a.x,a.z)>match.zone?'AUSSERHALB DER ZONE':match.elapsed<35?'ZONE STABIL':match.elapsed<165?'ZONE SCHRUMPFT':'FINALE ZONE';
  $('energyCount').textContent=a.charging>0?'…':a.charge+'/6';$('reload').disabled=a.charge===6||a.charging>0;$('reload-touch').disabled=a.charge===6||a.charging>0;$('reload').textContent=a.charging>0?'Lädt …':'Nachladen · R';
  [...$('battery').children].forEach((e,i)=>e.classList.toggle('empty',i>=a.charge));
