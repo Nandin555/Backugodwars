@@ -145,6 +145,7 @@ function input(dt){
  const sin=Math.sin(yaw),cos=Math.cos(yaw),fire=view?.getAimAngles?.(match.player)||{yaw,pitch},aiming=aim||mouseAim||padAim||p.aim,state={x:sin*rz-cos*rx,z:cos*rz+sin*rx,yaw,pitch,fireYaw:fire.yaw,firePitch:fire.pitch,aim:aiming,sprint:sprintHold||(pcSettings.sprintMode==='toggle'?sprintToggle:keys.has(b.sprint))||p.sprint,slide:slideHold||keys.has(b.slide)||p.slide,jump:edges.jump,interact:edges.interact,recharge:edges.recharge,use:edges.use,pulse:actionHold||keys.has(b.pulse)||p.pulse||edges.pulse};
  for(const k in edges)edges[k]=k==='use'?null:false;padAim=!!p.aim;return state;
 }
+let waypoint=null;
 const mapCanvas=$('minimap'),ctx=mapCanvas.getContext('2d');
 function minimap(s){
  const w=mapCanvas.width,scale=w/(LIMIT*2),p=(x,z)=>({x:(x+LIMIT)*scale,y:(z+LIMIT)*scale});
@@ -167,6 +168,13 @@ function minimap(s){
   ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.lineWidth=2.5;ctx.strokeStyle='#233b3c';
   ctx.strokeText(poi.name,q.x,q.y-6);ctx.fillStyle='#fff7df';ctx.fillText(poi.name,q.x,q.y-6);
  }
+ if(waypoint){
+  const q=p(waypoint.x,waypoint.z),player=p(s.player.x,s.player.z);
+  ctx.save();ctx.strokeStyle='#ffe28a';ctx.fillStyle='#ffe28a';ctx.lineWidth=2;
+  ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(player.x,player.y);ctx.lineTo(q.x,q.y);ctx.stroke();ctx.setLineDash([]);
+  ctx.beginPath();ctx.arc(q.x,q.y,6,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(q.x-4,q.y);ctx.lineTo(q.x+4,q.y);ctx.moveTo(q.x,q.y-4);ctx.lineTo(q.x,q.y+4);ctx.stroke();ctx.restore();
+ }
  for(const h of HOUSES){
   const q=p(h.x-h.w/2,h.z-h.d/2);ctx.fillStyle='#eac995';ctx.fillRect(q.x,q.y,h.w*scale,h.d*scale);
  }
@@ -180,6 +188,16 @@ function minimap(s){
   if(actor===s.player){ctx.strokeStyle='#ffffff';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(q.x+Math.sin(actor.yaw)*10,q.y+Math.cos(actor.yaw)*10);ctx.stroke();}
  }
 }
+
+mapCanvas.addEventListener('click',event=>{
+ if(!match)return;const rect=mapCanvas.getBoundingClientRect(),scale=mapCanvas.width/(LIMIT*2);
+ const x=(event.clientX-rect.left)/rect.width*mapCanvas.width,z=(event.clientY-rect.top)/rect.height*mapCanvas.height;
+ waypoint={x:x/scale-LIMIT,z:z/scale-LIMIT};showToast('WEGPUNKT GESETZT',.9);updateHud();
+});
+mapCanvas.addEventListener('contextmenu',event=>{
+ event.preventDefault();if(waypoint){waypoint=null;showToast('WEGPUNKT ENTFERNT',.9);updateHud();}
+});
+
 function updateHud(){
  if(!match)return;const a=match.player,b=match.cpu,secs=Math.max(0,Math.ceil(180-match.elapsed));
  $('time').textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');$('hp').style.width=clamp(a.hp,0,100)+'%';$('shield').style.width=a.shield*2+'%';$('cpuHp').style.width=clamp(b.hp,0,100)+'%';$('cpuShield').style.width=b.shield*2+'%';
@@ -195,6 +213,7 @@ function updateHud(){
  const marker=$('enemy-marker'),projected=view?.projectActor?.(b),visible=projected?.visible&&lineOfSight(match,a,b)&&!b.defeated;
  marker.hidden=!visible;if(visible){marker.style.left=projected.x+'px';marker.style.top=projected.y+'px';$('enemy-marker-name').textContent=CHARACTERS[b.kind].name;$('enemy-marker-hp').style.width=clamp(b.hp,0,100)+'%';}
  minimap(match);
+ $('map-wrap').querySelector('span').textContent=waypoint?'WEGPUNKT · '+Math.round(Math.hypot(waypoint.x-a.x,waypoint.z-a.z))+' M':'INSELKARTE · KLICKEN: ZIEL';
 }
 function events(){
  for(const e of drainEvents(match)){
